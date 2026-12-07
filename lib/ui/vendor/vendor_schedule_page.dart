@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'vendor_bottom_navigation.dart';
 import 'vendor_booking_page.dart';
+import 'vendor_api_service.dart';
+import '../../services/api_client.dart';
 
 class VendorAgenda {
   final String nama;
@@ -35,8 +37,11 @@ class _VendorSchedulePageState extends State<VendorSchedulePage> {
   static const Color _hint = Color(0xFF9A8985);
   static const Color _cream = Color(0xFFFBF1EE);
 
-  DateTime _selectedDate = DateTime(2031, 5, 19);
-  DateTime _displayedMonth = DateTime(2031, 5);
+  DateTime _selectedDate = DateTime.now();
+  DateTime _displayedMonth = DateTime(DateTime.now().year, DateTime.now().month);
+
+  bool _isLoading = false;
+  String? _errorMessage;
 
   String _selectedFilter = 'Semua';
 
@@ -45,34 +50,134 @@ class _VendorSchedulePageState extends State<VendorSchedulePage> {
     'Disetujui',
     'Menunggu',
     'Alternatif',
+    'Diblokir',
   ];
 
-  final List<VendorAgenda> _agendas = [
-    VendorAgenda(
-      nama: 'Nama Agenda',
-      pasangan: 'Deka & Tesa',
-      waktu: '10:00 - 11:00 WIB',
-      lokasi: 'Di lokasi',
-      status: 'Disetujui',
-      tanggal: DateTime(2031, 5, 19),
-    ),
-    VendorAgenda(
-      nama: 'Nama Agenda',
-      pasangan: 'Deka & Nayla',
-      waktu: '12:00 - 13:00 WIB',
-      lokasi: 'Di lokasi',
-      status: 'Menunggu',
-      tanggal: DateTime(2031, 5, 19),
-    ),
-    VendorAgenda(
-      nama: 'Nama Agenda',
-      pasangan: 'Deka & Ayu',
-      waktu: '14:00 - 15:00 WIB',
-      lokasi: 'Di lokasi',
-      status: 'Alternatif',
-      tanggal: DateTime(2031, 5, 19),
-    ),
-  ];
+  final List<VendorAgenda> _agendas = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSchedule();
+  }
+
+  Future<void> _loadSchedule() async {
+    if (!mounted) return;
+    setState(() { _isLoading = true; _errorMessage = null; });
+    try {
+      final month = '${_displayedMonth.year}-${_displayedMonth.month.toString().padLeft(2, '0')}';
+      final availability = await VendorApiService.availability(month);
+      final response = await ApiClient.get('/vendors/me/bookings?status=all&page=1&limit=100');
+      final records = _extractRecords(response);
+      final agendas = records.map(_toAgenda).whereType<VendorAgenda>().toList();
+      for (final raw in availability) {
+        final row = VendorApiService.asMap(raw);
+        if (row['status'] == 'blocked') {
+          final date = DateTime.tryParse((row['date'] ?? '').toString());
+          if (date != null) agendas.add(VendorAgenda(
+            nama: 'Tanggal Diblokir',
+            pasangan: (row['reason'] ?? 'Tidak tersedia').toString(),
+            waktu: 'Tidak ada booking',
+            lokasi: 'Tanggal diblokir oleh vendor',
+            status: 'Diblokir',
+            tanggal: DateTime(date.year, date.month, date.day),
+          ));
+        }
+      }
+      agendas.sort((a, b) => a.tanggal.compareTo(b.tanggal));
+      if (!mounted) return;
+      setState(() { _agendas..clear()..addAll(agendas); _isLoading = false; });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() { _isLoading = false; _errorMessage = 'Gagal memuat jadwal: $e'; });
+    }
+  }
+
+  Future<void> _toggleBlockedDate(DateTime date) async {
+    final dateString = '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+    final existing = _agendas.where((a) => a.tanggal.year == date.year && a.tanggal.month == date.month && a.tanggal.day == date.day && a.status == 'Diblokir').toList();
+    try {
+      if (existing.isNotEmpty) {
+        await VendorApiService.unblockDate(dateString);
+      } else {
+        await VendorApiService.blockDate(dateString);
+      }
+      await _loadSchedule();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(existing.isNotEmpty ? 'Tanggal berhasil dibuka' : 'Tanggal berhasil diblokir')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal mengubah ketersediaan: $e')));
+    }
+  }
+
+  List<dynamic> _extractRecords(dynamic response) {
+    dynamic data = response;
+    for (var i = 0; i < 4; i++) {
+      if (data is Map && data.containsKey('data')) {
+        data = data['data'];
+      } else {
+        break;
+      }
+    }
+    if (data is List) return data;
+    if (data is Map) {
+      for (final key in ['items', 'results', 'records', 'bookings']) {
+        if (data[key] is List) return data[key] as List;
+      }
+    }
+    return const [];
+  }
+
+  VendorAgenda? _toAgenda(dynamic item) {
+    if (item is! Map) return null;
+    final map = Map<String, dynamic>.from(item);
+    final dateValue = map['eventDate'] ??
+        map['event_date'] ??
+        map['weddingDate'] ??
+        map['date'];
+    final date = _parseDate(dateValue);
+    if (date == null) return null;
+
+    final rawStatus = (map['status'] ?? '').toString().toLowerCase();
+    String status;
+    if (rawStatus == 'pending' || rawStatus == 'waiting') {
+      status = 'Menunggu';
+    } else if (rawStatus == 'accepted' || rawStatus == 'confirmed' ||
+        rawStatus == 'active' || rawStatus == 'completed') {
+      status = 'Disetujui';
+    } else {
+      status = 'Alternatif';
+    }
+
+    final couple = map['couple'] ?? map['customerName'] ??
+        map['customer'] ?? map['userName'] ?? 'Pelanggan';
+    final coupleName = couple is Map
+        ? (couple['name'] ?? couple['fullName'] ?? 'Pelanggan').toString()
+        : couple.toString();
+
+    final package = (map['packageName'] ?? map['serviceName'] ??
+        map['name'] ?? 'Booking Wedding').toString();
+    final timeValue = map['eventTime'] ?? map['time'] ?? map['startTime'];
+    final time = timeValue == null || timeValue.toString().isEmpty
+        ? 'Waktu belum tersedia'
+        : '${timeValue.toString()} WIB';
+    final location = (map['location'] ?? map['address'] ??
+        'Lokasi belum tersedia').toString();
+
+    return VendorAgenda(
+      nama: package,
+      pasangan: coupleName,
+      waktu: time,
+      lokasi: location,
+      status: status,
+      tanggal: DateTime(date.year, date.month, date.day),
+    );
+  }
+
+  DateTime? _parseDate(dynamic value) {
+    if (value == null) return null;
+    if (value is DateTime) return value;
+    return DateTime.tryParse(value.toString());
+  }
 
   List<VendorAgenda> get _filteredAgendas {
     return _agendas.where((agenda) {
@@ -220,7 +325,7 @@ class _VendorSchedulePageState extends State<VendorSchedulePage> {
       children: [
         Expanded(
           child: _summaryCard(
-            number: '19',
+            number: _agendas.where((a) => a.status == 'Disetujui').length.toString().padLeft(2, '0'),
             title: 'Agenda Mendatang',
             subtitle: 'Jadwal disetujui',
           ),
@@ -230,7 +335,7 @@ class _VendorSchedulePageState extends State<VendorSchedulePage> {
 
         Expanded(
           child: _summaryCard(
-            number: '09',
+            number: _agendas.where((a) => a.status == 'Menunggu').length.toString().padLeft(2, '0'),
             title: 'Perlu Respons',
             subtitle: 'Permintaan jadwal',
           ),
@@ -281,12 +386,8 @@ class _VendorSchedulePageState extends State<VendorSchedulePage> {
           padding: EdgeInsets.zero,
           constraints: const BoxConstraints(),
           onPressed: () {
-            setState(() {
-              _displayedMonth = DateTime(
-                _displayedMonth.year,
-                _displayedMonth.month - 1,
-              );
-            });
+            setState(() { _displayedMonth = DateTime(_displayedMonth.year, _displayedMonth.month - 1); });
+            _loadSchedule();
           },
           icon: const Icon(Icons.chevron_left, size: 25, color: _dark),
         ),
@@ -305,12 +406,8 @@ class _VendorSchedulePageState extends State<VendorSchedulePage> {
           padding: EdgeInsets.zero,
           constraints: const BoxConstraints(),
           onPressed: () {
-            setState(() {
-              _displayedMonth = DateTime(
-                _displayedMonth.year,
-                _displayedMonth.month + 1,
-              );
-            });
+            setState(() { _displayedMonth = DateTime(_displayedMonth.year, _displayedMonth.month + 1); });
+            _loadSchedule();
           },
           icon: const Icon(Icons.chevron_right, size: 25, color: _dark),
         ),
@@ -380,23 +477,23 @@ class _VendorSchedulePageState extends State<VendorSchedulePage> {
                   date.month == _selectedDate.month &&
                   date.day == _selectedDate.day;
 
-              final hasAgenda = _agendas.any((agenda) {
-                return agenda.tanggal.year == date.year &&
-                    agenda.tanggal.month == date.month &&
-                    agenda.tanggal.day == date.day;
-              });
+              final dayAgendas = _agendas.where((agenda) =>
+                agenda.tanggal.year == date.year && agenda.tanggal.month == date.month && agenda.tanggal.day == date.day).toList();
+              final hasAgenda = dayAgendas.isNotEmpty;
+              final isBlocked = dayAgendas.any((agenda) => agenda.status == 'Diblokir');
 
               return InkWell(
                 onTap: () {
-                  setState(() {
-                    _selectedDate = date;
-                  });
+                  setState(() { _selectedDate = date; });
                 },
+                onLongPress: () => _toggleBlockedDate(date),
                 child: Container(
                   margin: const EdgeInsets.all(2),
                   decoration: BoxDecoration(
                     color: selected
                         ? _rose
+                        : isBlocked
+                        ? _hint
                         : hasAgenda
                         ? _pink
                         : Colors.grey.shade200,
@@ -476,6 +573,40 @@ class _VendorSchedulePageState extends State<VendorSchedulePage> {
 
   // Daftar agenda
   Widget _buildAgendaList() {
+    if (_isLoading) {
+      return const Padding(
+        padding: EdgeInsets.all(24),
+        child: Center(
+          child: CircularProgressIndicator(color: _rose, strokeWidth: 2),
+        ),
+      );
+    }
+
+    if (_errorMessage != null) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(9),
+        ),
+        child: Column(
+          children: [
+            Text(
+              _errorMessage!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 10, color: _hint),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: _loadSchedule,
+              child: const Text('Coba Lagi', style: TextStyle(color: _rose)),
+            ),
+          ],
+        ),
+      );
+    }
+
     if (_filteredAgendas.isEmpty) {
       return Container(
         width: double.infinity,
@@ -510,10 +641,12 @@ class _VendorSchedulePageState extends State<VendorSchedulePage> {
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Nama Agenda',
-                  style: TextStyle(
+                  agenda.nama,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
                     fontSize: 9,
                     fontWeight: FontWeight.bold,
                     color: _dark,

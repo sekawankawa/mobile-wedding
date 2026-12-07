@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../services/auth_service.dart';
+import '../login_page.dart';
+import 'vendor_api_service.dart';
 
 import 'vendor_bottom_navigation.dart';
 
@@ -25,7 +28,32 @@ class _VendorHomePageState extends State<VendorHomePage> {
   static const String _serif = 'PlayfairDisplay';
 
   int _selectedIndex = 0;
-  bool hasNotification = true;
+  bool hasNotification = false;
+  bool _isLoading = true;
+  String? _loadError;
+  Map<String, dynamic> _dashboard = {};
+  Map<String, dynamic> get _vendor => VendorApiService.asMap(_dashboard['vendor']);
+  Map<String, dynamic> get _stats => VendorApiService.asMap(_dashboard['stats']);
+  List<dynamic> get _activities => VendorApiService.asList(_dashboard['activities']);
+  List<dynamic> get _requests => VendorApiService.asList(_dashboard['bookingRequests']);
+  List<dynamic> get _reviews => VendorApiService.asList(_dashboard['reviews'] is Map ? _dashboard['reviews']['latest'] : null);
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDashboard();
+  }
+
+  Future<void> _loadDashboard() async {
+    try {
+      final data = await VendorApiService.dashboard();
+      if (!mounted) return;
+      setState(() { _dashboard = data; _isLoading = false; _loadError = null; });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() { _isLoading = false; _loadError = e.toString(); });
+    }
+  }
 
   Widget _sectionTitle(String title) {
     return Padding(
@@ -111,11 +139,13 @@ class _VendorHomePageState extends State<VendorHomePage> {
       offset: const Offset(0, 46),
       onSelected: (value) {
         if (value == 'logout') {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Fitur logout vendor belum dihubungkan'),
-            ),
-          );
+          AuthService.logout().then((_) {
+            if (!context.mounted) return;
+            Navigator.of(context).pushAndRemoveUntil(
+              MaterialPageRoute(builder: (_) => const LoginPage()),
+              (route) => false,
+            );
+          });
         }
       },
       itemBuilder: (context) => const [
@@ -327,14 +357,20 @@ class _VendorHomePageState extends State<VendorHomePage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (_isLoading) const LinearProgressIndicator(minHeight: 2, color: _rose),
+        if (_loadError != null)
+          Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [
+            Expanded(child: Text(_loadError!, style: const TextStyle(color: Colors.red, fontSize: 10))),
+            TextButton(onPressed: _loadDashboard, child: const Text('Muat ulang')),
+          ])),
         const SizedBox(height: 5),
 
         _buildHeader(),
 
         const SizedBox(height: 22),
 
-        const Text(
-          'Halo, Calista!',
+        Text(
+          'Halo, ${_vendor['storeName'] ?? 'Vendor'}!',
           style: TextStyle(
             fontSize: 25,
             fontFamily: _serif,
@@ -360,9 +396,9 @@ class _VendorHomePageState extends State<VendorHomePage> {
                 color: const Color(0xFFE7F5E8),
                 borderRadius: BorderRadius.circular(20),
               ),
-              child: const Text(
-                'Aktif',
-                style: TextStyle(color: Colors.green, fontSize: 10),
+              child: Text(
+                (_vendor['isVerified'] == true ? 'Terverifikasi' : (_vendor['verificationStatus'] ?? 'Menunggu Verifikasi').toString()),
+                style: const TextStyle(color: Colors.green, fontSize: 10),
               ),
             ),
           ],
@@ -374,9 +410,9 @@ class _VendorHomePageState extends State<VendorHomePage> {
 
         Row(
           children: [
-            _summaryCard(number: '08', title: 'Aktif Booking'),
+            _summaryCard(number: ((_stats['active'] ?? 0).toString().padLeft(2, '0')), title: 'Aktif Booking'),
             const SizedBox(width: 12),
-            _summaryCard(number: '09', title: 'Perlu Respons'),
+            _summaryCard(number: ((_stats['pending'] ?? 0).toString().padLeft(2, '0')), title: 'Perlu Respons'),
           ],
         ),
 
@@ -384,21 +420,22 @@ class _VendorHomePageState extends State<VendorHomePage> {
 
         _sectionTitle('Aktivitas yang Perlu Ditangani'),
 
-        _activityCard(
-          title: 'Permintaan Booking',
-          subtitle: 'Permintaan pemesanan dari calon pengantin.',
-          count: '2',
-          icon: Icons.event_note_outlined,
-        ),
-
-        const SizedBox(height: 9),
-
-        _activityCard(
-          title: 'Permintaan Jadwal',
-          subtitle: 'Ada jadwal konsultasi yang menunggu persetujuan.',
-          count: '1',
-          icon: Icons.calendar_month_outlined,
-        ),
+        if (_activities.isEmpty)
+          const Text('Belum ada aktivitas terbaru.', style: TextStyle(fontSize: 10, color: _hint))
+        else
+          ..._activities.take(3).map((item) {
+            final activity = VendorApiService.asMap(item);
+            final isProof = activity['type'] == 'payment_proof';
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 9),
+              child: _activityCard(
+                title: (activity['title'] ?? (isProof ? 'Bukti Transaksi' : 'Pesan Baru')).toString(),
+                subtitle: (activity['body'] ?? '').toString(),
+                count: (activity['unreadCount'] ?? (isProof ? 1 : 0)).toString(),
+                icon: isProof ? Icons.receipt_long_outlined : Icons.chat_bubble_outline,
+              ),
+            );
+          }),
 
         const SizedBox(height: 17),
 
@@ -442,9 +479,16 @@ class _VendorHomePageState extends State<VendorHomePage> {
 
         _sectionTitle('Jadwal Terdekat'),
 
-        _scheduleCard('Jadwal 1', '19 Mei - 15:00'),
-        _scheduleCard('Jadwal 2', '20 Mei - 15:00'),
-        _scheduleCard('Jadwal 3', '21 Mei - 15:00'),
+        if (_requests.isEmpty)
+          const Text('Belum ada booking yang perlu ditampilkan.', style: TextStyle(fontSize: 10, color: _hint))
+        else
+          ..._requests.take(3).map((item) {
+            final booking = VendorApiService.asMap(item);
+            return _scheduleCard(
+              (booking['couple'] ?? 'Pelanggan').toString(),
+              '${booking['packageName'] ?? 'Paket'} · ${booking['eventDate'] ?? '-'}',
+            );
+          }),
 
         const SizedBox(height: 15),
       ],
@@ -494,26 +538,24 @@ class _VendorHomePageState extends State<VendorHomePage> {
           child: Column(
             children: [
               Expanded(
-                child: SingleChildScrollView(
+                child: RefreshIndicator(
+                  onRefresh: _loadDashboard,
+                  child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(20, 22, 20, 10),
                   child: _buildHomeContent(),
-                ),
+                )),
               ),
 
               VendorBottomNavigation(
                 selectedIndex: _selectedIndex,
                 onTap: (index) {
                   if (index == 1) {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const VendorBookingPage(),
-                      ),
-                    );
-                  } else {
-                    setState(() {
-                      _selectedIndex = index;
-                    });
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => const VendorBookingPage()));
+                  } else if (index == 2) {
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => const VendorSchedulePage()));
+                  } else if (index == 3) {
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => const ChatPage()));
                   }
                 },
               ),

@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../../services/api_client.dart';
+
 import 'detail_booking_page.dart';
 import 'vendor_bottom_navigation.dart';
 import 'vendor_home_page.dart';
 import 'vendor_schedule_page.dart';
+import '../home/chat_page.dart';
 
 class Booking {
+  final String id;
+  final String statusCode;
   final String kode;
   final String namaPelanggan;
   final String layanan;
@@ -13,8 +18,12 @@ class Booking {
   final String lokasi;
   final String harga;
   final String status;
+  final String jumlahTamu;
+  final String dibuatPada;
 
   Booking({
+    this.id = '',
+    this.statusCode = '',
     required this.kode,
     required this.namaPelanggan,
     required this.layanan,
@@ -22,6 +31,8 @@ class Booking {
     required this.lokasi,
     required this.harga,
     required this.status,
+    this.jumlahTamu = '-',
+    this.dibuatPada = '-',
   });
 }
 
@@ -40,38 +51,153 @@ class _VendorBookingPageState extends State<VendorBookingPage> {
 
   final TextEditingController _searchController = TextEditingController();
   String _selectedFilter = 'Semua';
-  final List<Booking> _bookingList = [
-    Booking(
-      kode: 'BKG001',
-      namaPelanggan: 'John Doe',
-      layanan: 'Fotografi Pernikahan',
-      tanggal: '2024-06-15',
-      lokasi: 'Jakarta',
-      harga: 'Rp 5.000.000',
-      status: 'Perlu Tindakan',
-    ),
-  ];
+  final List<Booking> _bookingList = [];
+  bool _isLoading = true;
+  String? _errorMessage;
+
+  String get _apiStatus {
+    switch (_selectedFilter) {
+      case 'Perlu Tindakan':
+        return 'pending';
+      case 'Diproses':
+        return 'active';
+      case 'Selesai':
+        return 'completed';
+      default:
+        return 'all';
+    }
+  }
+
   List<Booking> get _filteredBookings {
-    List<Booking> result = _bookingList;
+    final keyword = _searchController.text.trim().toLowerCase();
+    if (keyword.isEmpty) return _bookingList;
+    return _bookingList.where((booking) {
+      return booking.namaPelanggan.toLowerCase().contains(keyword) ||
+          booking.kode.toLowerCase().contains(keyword) ||
+          booking.layanan.toLowerCase().contains(keyword);
+    }).toList();
+  }
 
-    // Filter berdasarkan status
-    if (_selectedFilter != 'Semua') {
-      result = result
-          .where((booking) => booking.status == _selectedFilter)
+  @override
+  void initState() {
+    super.initState();
+    _loadBookings();
+  }
+
+  Future<void> _loadBookings() async {
+    if (mounted) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    }
+
+    try {
+      final response = await ApiClient.get(
+        '/vendors/me/bookings?status=$_apiStatus&page=1&limit=100',
+      );
+      final rows = _extractBookingRows(response);
+      final bookings = rows
+          .whereType<Map>()
+          .map((row) => _bookingFromJson(Map<String, dynamic>.from(row)))
           .toList();
+
+      if (!mounted) return;
+      setState(() {
+        _bookingList
+          ..clear()
+          ..addAll(bookings);
+        _isLoading = false;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = e.message;
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'Gagal memuat booking. Periksa koneksi backend.';
+        _isLoading = false;
+      });
+    }
+  }
+
+  List<dynamic> _extractBookingRows(dynamic response) {
+    if (response is List) return response;
+    if (response is Map) {
+      // Mendukung bentuk hasil paginate: {items: []}, {data: []},
+      // atau {data: {items: []}}.
+      final items = response['items'] ??
+          response['results'] ??
+          response['data'] ??
+          response['records'];
+      if (items is List) return items;
+      if (items is Map) {
+        final nested = items['items'] ?? items['data'] ?? items['results'];
+        if (nested is List) return nested;
+      }
+    }
+    return const [];
+  }
+
+  Booking _bookingFromJson(Map<String, dynamic> json) {
+    final statusCode = (json['status'] ?? '').toString().toLowerCase();
+    final eventDate = (json['eventDate'] ?? '').toString();
+    final eventDay = eventDate.length >= 10 ? eventDate.substring(0, 10) : eventDate;
+    final isPast = eventDay.isNotEmpty &&
+        eventDay.compareTo(DateTime.now().toIso8601String().substring(0, 10)) < 0;
+
+    String displayStatus;
+    if (statusCode == 'pending') {
+      displayStatus = 'Perlu Tindakan';
+    } else if (statusCode == 'accepted' || statusCode == 'confirmed') {
+      displayStatus = statusCode == 'confirmed' && isPast
+          ? 'Selesai'
+          : 'Diproses';
+    } else if (statusCode == 'rejected') {
+      displayStatus = 'Ditolak';
+    } else if (statusCode == 'cancelled') {
+      displayStatus = 'Dibatalkan';
+    } else {
+      displayStatus = statusCode.isEmpty ? 'Tidak diketahui' : statusCode;
     }
 
-    // Filter berdasarkan pencarian
-    final keyword = _searchController.text.toLowerCase();
+    return Booking(
+      id: (json['id'] ?? '').toString(),
+      statusCode: statusCode,
+      kode: (json['bookingCode'] ?? 'Booking').toString(),
+      namaPelanggan: (json['couple'] ?? 'Pelanggan').toString(),
+      layanan: (json['packageName'] ?? 'Paket / layanan Wedding+').toString(),
+      tanggal: eventDay.isEmpty ? '-' : eventDay,
+      // Endpoint list vendor belum mengembalikan alamat/lokasi acara.
+      lokasi: 'Lokasi belum tersedia',
+      harga: _formatRupiah(json['amount']),
+      status: displayStatus,
+      jumlahTamu: (json['guestCount'] ?? '-').toString(),
+      dibuatPada: (json['createdAt'] ?? '-').toString(),
+    );
+  }
 
-    if (keyword.isNotEmpty) {
-      result = result.where((booking) {
-        return booking.namaPelanggan.toLowerCase().contains(keyword) ||
-            booking.kode.toLowerCase().contains(keyword);
-      }).toList();
+  String _formatRupiah(dynamic value) {
+    if (value == null || value.toString().trim().isEmpty) return 'Rp 0';
+    final numeric = num.tryParse(value.toString()) ?? 0;
+    final digits = numeric.round().toString();
+    final buffer = StringBuffer();
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) buffer.write('.');
+      buffer.write(digits[i]);
     }
+    return 'Rp ${buffer.toString()}';
+  }
 
-    return result;
+  void _selectFilter(String label) {
+    if (_selectedFilter == label) return;
+    setState(() {
+      _selectedFilter = label;
+    });
+    _loadBookings();
   }
 
   @override
@@ -137,11 +263,7 @@ class _VendorBookingPageState extends State<VendorBookingPage> {
     final bool isSelected = _selectedFilter == label;
 
     return GestureDetector(
-      onTap: () {
-        setState(() {
-          _selectedFilter = label;
-        });
-      },
+      onTap: () => _selectFilter(label),
       child: Container(
         margin: const EdgeInsets.only(right: 7),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -363,6 +485,45 @@ class _VendorBookingPageState extends State<VendorBookingPage> {
   }
 
   Widget _buildBookingList() {
+    if (_isLoading) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 35),
+        child: Center(
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: Color(0xFFC58A85),
+          ),
+        ),
+      );
+    }
+
+    if (_errorMessage != null) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          children: [
+            const Icon(Icons.cloud_off_outlined, color: Color(0xFFC58A85), size: 28),
+            const SizedBox(height: 8),
+            Text(
+              _errorMessage!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 11, color: Color(0xFF9A8985)),
+            ),
+            const SizedBox(height: 10),
+            TextButton(
+              onPressed: _loadBookings,
+              child: const Text('Coba lagi'),
+            ),
+          ],
+        ),
+      );
+    }
+
     final bookings = _filteredBookings;
 
     if (bookings.isEmpty) {
@@ -385,20 +546,15 @@ class _VendorBookingPageState extends State<VendorBookingPage> {
   }
 
   void _updateBookingStatus(Booking booking, String status) {
-    setState(() {
-      final index = _bookingList.indexOf(booking);
-      if (index != -1) {
-        _bookingList[index] = Booking(
-          kode: booking.kode,
-          namaPelanggan: booking.namaPelanggan,
-          layanan: booking.layanan,
-          tanggal: booking.tanggal,
-          lokasi: booking.lokasi,
-          harga: booking.harga,
-          status: status,
-        );
-      }
-    });
+    // Backend vendor-dashboard saat ini hanya menyediakan GET booking.
+    // Jangan mengubah status secara lokal seolah-olah tersimpan di database.
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Endpoint perubahan status booking belum tersedia di backend.',
+        ),
+      ),
+    );
   }
 
   void _showBookingDetail(Booking booking) {
@@ -450,51 +606,20 @@ class _VendorBookingPageState extends State<VendorBookingPage> {
                   _detailRow('Total', booking.harga),
                   _detailRow('Status', booking.status),
                   const SizedBox(height: 18),
-                  if (booking.status == 'Perlu Tindakan')
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () => Navigator.pop(sheetContext),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: _dark,
-                              side: const BorderSide(color: Color(0xFFE7B6B0)),
-                              padding: const EdgeInsets.symmetric(vertical: 13),
-                            ),
-                            child: const Text('Nanti'),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: ElevatedButton(
-                            onPressed: () {
-                              _updateBookingStatus(booking, 'Diproses');
-                              Navigator.pop(sheetContext);
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: _rose,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 13),
-                            ),
-                            child: const Text('Terima'),
-                          ),
-                        ),
-                      ],
-                    )
-                  else if (booking.status == 'Diproses')
-                    SizedBox(
+                  if (booking.status == 'Perlu Tindakan' ||
+                      booking.status == 'Diproses')
+                    Container(
                       width: double.infinity,
-                      child: ElevatedButton(
-                        onPressed: () {
-                          _updateBookingStatus(booking, 'Selesai');
-                          Navigator.pop(sheetContext);
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF638B70),
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 13),
-                        ),
-                        child: const Text('Tandai Selesai'),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFF8F6),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFF0DCD8)),
+                      ),
+                      child: const Text(
+                        'Status booking sudah diambil dari backend. Fitur menerima atau menyelesaikan booking perlu endpoint perubahan status dari backend.',
+                        style: TextStyle(fontSize: 10, color: _hint),
+                        textAlign: TextAlign.center,
                       ),
                     ),
                 ],
@@ -705,11 +830,7 @@ class _VendorBookingPageState extends State<VendorBookingPage> {
                         ),
                       );
                     } else if (index == 3) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Halaman Chat belum dihubungkan'),
-                        ),
-                      );
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => const ChatPage()));
                     }
                   },
                 ),

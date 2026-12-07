@@ -1,8 +1,57 @@
 
 import 'package:flutter/material.dart';
+import 'vendor_api_service.dart';
 
-class VendorBusinessProfilePage extends StatelessWidget {
+class VendorBusinessProfilePage extends StatefulWidget {
   const VendorBusinessProfilePage({super.key});
+
+  @override
+  State<VendorBusinessProfilePage> createState() => _VendorBusinessProfilePageState();
+}
+
+class _VendorBusinessProfilePageState extends State<VendorBusinessProfilePage> {
+  Map<String, dynamic> _profile = {};
+  bool _isLoading = true;
+  String? _errorMessage;
+
+  @override
+  void initState() { super.initState(); _loadProfile(); }
+
+  Future<void> _loadProfile() async {
+    try {
+      final data = await VendorApiService.profile();
+      if (!mounted) return;
+      setState(() { _profile = data; _isLoading = false; _errorMessage = null; });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() { _isLoading = false; _errorMessage = e.toString(); });
+    }
+  }
+
+  Future<void> _editProfile() async {
+    final store = TextEditingController(text: (_profile['storeName'] ?? '').toString());
+    final description = TextEditingController(text: (_profile['description'] ?? '').toString());
+    final phone = TextEditingController(text: (_profile['phone'] ?? '').toString());
+    final address = TextEditingController(text: (_profile['address'] ?? '').toString());
+    final city = TextEditingController(text: (_profile['city'] ?? '').toString());
+    final formKey = GlobalKey<FormState>();
+    final saved = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Edit Profil Bisnis'),
+      content: SingleChildScrollView(child: Form(key: formKey, child: Column(mainAxisSize: MainAxisSize.min, children: [
+        for (final entry in <String, TextEditingController>{'Nama bisnis': store, 'Deskripsi': description, 'Telepon': phone, 'Alamat': address, 'Kota': city}.entries)
+          Padding(padding: const EdgeInsets.only(bottom: 8), child: TextFormField(controller: entry.value, maxLines: entry.key == 'Deskripsi' || entry.key == 'Alamat' ? 2 : 1, decoration: InputDecoration(labelText: entry.key), validator: (v) => (v == null || v.trim().isEmpty) && entry.key != 'Deskripsi' ? 'Wajib diisi' : null)),
+      ]))),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')), ElevatedButton(onPressed: () async {
+        if (!formKey.currentState!.validate()) return;
+        try {
+          await VendorApiService.updateProfile({'storeName': store.text.trim(), 'description': description.text.trim(), 'phone': phone.text.trim(), 'address': address.text.trim(), 'city': city.text.trim()});
+          if (ctx.mounted) Navigator.pop(ctx, true);
+        } catch (e) { if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('Gagal menyimpan profil: $e'))); }
+      }, child: const Text('Simpan'))],
+    ));
+    store.dispose(); description.dispose(); phone.dispose(); address.dispose(); city.dispose();
+    if (saved == true) _loadProfile();
+  }
 
   static const Color _rose = Color(0xFFC58A85);
   static const Color _dark = Color(0xFF3D3533);
@@ -21,7 +70,9 @@ class VendorBusinessProfilePage extends StatelessWidget {
                 child: Column(
                   children: [
                     _buildProfileHeader(context),
-                    _buildProfileContent(),
+                    if (_isLoading) const Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: _rose)),
+                    if (_errorMessage != null) Padding(padding: const EdgeInsets.all(16), child: Column(children: [Text(_errorMessage!, style: const TextStyle(color: Colors.red)), TextButton(onPressed: _loadProfile, child: const Text('Coba lagi'))])),
+                    if (!_isLoading && _errorMessage == null) _buildProfileContent(),
                   ],
                 ),
               ),
@@ -77,15 +128,7 @@ class VendorBusinessProfilePage extends StatelessWidget {
               const Spacer(),
 
               IconButton(
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Fitur edit profil akan dibuat berikutnya.',
-                      ),
-                    ),
-                  );
-                },
+                onPressed: _editProfile,
                 icon: const Icon(
                   Icons.edit_outlined,
                   color: _dark,
@@ -160,8 +203,8 @@ class VendorBusinessProfilePage extends StatelessWidget {
 
           const SizedBox(height: 4),
 
-          const Text(
-            'Deka Garage',
+          Text(
+            (_profile['storeName'] ?? 'Nama Bisnis').toString(),
             style: TextStyle(
               fontFamily: 'PlayfairDisplay',
               fontSize: 18,
@@ -180,8 +223,8 @@ class VendorBusinessProfilePage extends StatelessWidget {
               color: _rose,
               borderRadius: BorderRadius.circular(20),
             ),
-            child: const Text(
-              'Bisnis Aktif',
+            child: Text(
+              (_profile['verificationStatus'] ?? 'Menunggu Verifikasi').toString(),
               style: TextStyle(
                 color: Colors.white,
                 fontSize: 9,
@@ -192,7 +235,7 @@ class VendorBusinessProfilePage extends StatelessWidget {
           const SizedBox(height: 6),
 
           const Text(
-            'Bengkel Pesawat - Vendor Wedding+',
+            'Vendor Wedding+',
             style: TextStyle(
               fontSize: 9,
               color: _hint,
@@ -210,37 +253,37 @@ class VendorBusinessProfilePage extends StatelessWidget {
         _infoItem(
           icon: Icons.storefront_outlined,
           title: 'Nama Bisnis',
-          value: 'Deka Garage',
+          value: (_profile['storeName'] ?? '-').toString(),
         ),
 
         _infoItem(
           icon: Icons.local_offer_outlined,
           title: 'Kategori',
-          value: 'Bengkel Pesawat',
+          value: 'Belum tersedia',
         ),
 
         _infoItem(
           icon: Icons.location_on_outlined,
           title: 'Lokasi',
-          value: 'jl. masjid darussalam ds. kesadikan kec. tarub',
+          value: (_profile['address'] ?? '-').toString(),
         ),
 
         _infoItem(
           icon: Icons.phone_outlined,
           title: 'Telepon',
-          value: '08 sisanya kapan',
+          value: (_profile['phone'] ?? '-').toString(),
         ),
 
         _infoItem(
           icon: Icons.mail_outline,
           title: 'Email',
-          value: 'dekagarage@gmail.com',
+          value: 'Tidak tersedia dari endpoint profil vendor',
         ),
 
         _infoItem(
           icon: Icons.camera_alt_outlined,
           title: 'Instagram',
-          value: '@dekagarage19',
+          value: 'Tidak tersedia',
         ),
       ],
     );
@@ -262,9 +305,8 @@ class VendorBusinessProfilePage extends StatelessWidget {
 
         const SizedBox(height: 6),
 
-        const Text(
-          'Menyediakan Bore up, tune up, service segala macam '
-          'kendaraan kecuali kapal selam',
+        Text(
+          (_profile['description'] ?? 'Belum ada deskripsi bisnis.').toString(),
           style: TextStyle(
             fontSize: 9,
             height: 1.4,
@@ -280,7 +322,7 @@ class VendorBusinessProfilePage extends StatelessWidget {
     return _navigationInfoItem(
       icon: Icons.access_time,
       title: 'Jam Operasional',
-      value: '07:00 - 18:00',
+      value: 'Belum tersedia',
       onTap: () {},
     );
   }
@@ -290,7 +332,7 @@ class VendorBusinessProfilePage extends StatelessWidget {
     return _navigationInfoItem(
       icon: Icons.map_outlined,
       title: 'Area layanan',
-      value: 'Tegal dan sekitarnya',
+      value: (_profile['city'] ?? '-').toString(),
       onTap: () {},
     );
   }

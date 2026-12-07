@@ -32,7 +32,6 @@ class _TabunganPageState extends State<TabunganPage> {
   List<_SavingRecord> _records = [];
 
   bool _isLoading = false;
-  String? _activeGoalId;
   bool _isSaving = false;
   String? _errorMessage;
 
@@ -105,117 +104,161 @@ class _TabunganPageState extends State<TabunganPage> {
   }
 
   // ============================================================
+  // HELPER RESPONSE API DAN RENCANA AKTIF
+  // ============================================================
+
+  /// Membuka wrapper response standar backend:
+  /// { success, message, statusCode, data: {...} }
+  /// Aman juga jika ApiClient sudah mengembalikan isi data secara langsung.
+  dynamic _unwrapResponse(dynamic response) {
+    var result = response;
+
+    while (result is Map && result['data'] is Map) {
+      result = result['data'];
+    }
+
+    return result;
+  }
+
+  /// Mengambil ID rencana aktif.
+  ///
+  /// ID dari data rencana aktif diprioritaskan agar tidak memakai planId
+  /// lama yang mungkin masih tersimpan di Session.
+  Future<String> _getActivePlanId() async {
+    final planResponse = await WeddingFeatureService.getCurrentPlan();
+    final planData = _unwrapResponse(planResponse);
+
+    if (planData is Map) {
+      final rawId = planData['id'];
+      final planId = rawId?.toString().trim();
+
+      if (planId != null && planId.isNotEmpty) {
+        return planId;
+      }
+    }
+
+    // Fallback jika service rencana tidak mengembalikan data/ID.
+    final sessionPlanId = await app_session.Session.getPlanId();
+
+    if (sessionPlanId != null && sessionPlanId.trim().isNotEmpty) {
+      return sessionPlanId.trim();
+    }
+
+    throw ApiException('Rencana pernikahan belum ditemukan.', 400);
+  }
+
+  // ============================================================
   // MENGAMBIL DATA TABUNGAN DARI BACKEND
   // ============================================================
 
-  Future<void> _fetchTabungan() async {
+  Future<void> _fetchTabungan({bool rethrowError = false}) async {
+    if (!mounted) return;
+
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
 
     try {
-      // Pastikan planId aktif tersinkronisasi dan ambil profil user
-      final plan = await WeddingFeatureService.getCurrentPlan();
+      // Dapatkan rencana aktif dan ID-nya.
+      final planResponse = await WeddingFeatureService.getCurrentPlan();
+      final planData = _unwrapResponse(planResponse);
+
+      String? planTitle;
+      String? planId;
+
+      if (planData is Map) {
+        final rawId = planData['id'];
+        final rawTitle = planData['title'];
+
+        if (rawId != null && rawId.toString().trim().isNotEmpty) {
+          planId = rawId.toString().trim();
+        }
+
+        if (rawTitle != null && rawTitle.toString().trim().isNotEmpty) {
+          planTitle = rawTitle.toString().trim();
+        }
+      }
+
+      // Fallback ke planId Session jika current plan tidak menyediakan ID.
+      planId ??= await app_session.Session.getPlanId();
+
+      if (planId == null || planId.trim().isEmpty) {
+        throw ApiException('Rencana pernikahan belum ditemukan.', 400);
+      }
+
       final profile = await app_session.Session.getUserProfile();
       final defaultOwner = (profile['name'] ?? '').trim().isNotEmpty
           ? profile['name']!.trim()
           : 'Anda';
 
-      if (plan != null &&
-          (plan['title'] ?? '').toString().trim().isNotEmpty &&
-          mounted) {
-        setState(() {
-          _planTitle = plan['title'].toString().trim();
-        });
+      // Backend otomatis mencari/membuat SavingsGoal untuk planId ini.
+      // Endpoint yang benar adalah GET /savings?planId=...
+      final response = await ApiClient.get(
+        '/savings?planId=${Uri.encodeQueryComponent(planId)}',
+      );
+
+      final data = _unwrapResponse(response);
+
+      if (data is! Map) {
+        throw ApiException('Format data tabungan dari server tidak valid.', 500);
       }
 
-      final planId = await app_session.Session.getPlanId();
-      if (planId == null) {
-        throw ApiException('Rencana pernikahan belum dibuat.', 400);
-      }
-
-      dynamic goalsResponse = await ApiClient.get('/savings/goals?planId=$planId');
-      final List<dynamic> goals = goalsResponse is List
-          ? goalsResponse
-          : (goalsResponse is Map<String, dynamic> &&
-                  goalsResponse['items'] is List)
-              ? goalsResponse['items'] as List<dynamic>
-              : <dynamic>[];
-
-      if (goals.isEmpty) {
-        await ApiClient.post(
-          '/savings/goals',
-          body: {
-            'planId': planId,
-            'title': 'Tabungan Pernikahan',
-            'useTotalBudget': true,
-          },
-        );
-        goalsResponse = await ApiClient.get('/savings/goals?planId=$planId');
-      }
-
-      final refreshedGoals = goalsResponse is List
-          ? goalsResponse
-          : (goalsResponse is Map<String, dynamic> &&
-                  goalsResponse['items'] is List)
-              ? goalsResponse['items'] as List<dynamic>
-              : <dynamic>[];
-      if (refreshedGoals.isEmpty) {
-        throw ApiException('Target tabungan belum tersedia.', 404);
-      }
-
-      final goal = refreshedGoals.first as Map<String, dynamic>;
-      final goalId = goal['id']?.toString();
-      if (goalId == null || goalId.isEmpty) {
-        throw ApiException('ID target tabungan tidak valid.', 500);
-      }
-      final detail = await ApiClient.get('/savings/goals/$goalId');
-      final detailMap = detail as Map<String, dynamic>;
-      final contributions = detailMap['contributions'] is List
-          ? detailMap['contributions'] as List<dynamic>
+      final history = data['history'] is List
+          ? data['history'] as List
           : <dynamic>[];
 
-      final List<_SavingRecord> loadedRecords = contributions.map((item) {
-        final map = item as Map<String, dynamic>;
-        final rawAmount = map['amount'] ?? 0;
-        final nominal = rawAmount is num
+      final loadedRecords = <_SavingRecord>[];
+
+      for (final item in history) {
+        if (item is! Map) continue;
+
+        final rawAmount = item['amount'] ?? 0;
+        final amount = rawAmount is num
             ? rawAmount.toInt()
             : int.tryParse(rawAmount.toString()) ?? 0;
-        final userMap = map['user'] is Map<String, dynamic>
-            ? map['user'] as Map<String, dynamic>
-            : null;
-        final nama = (userMap?['name'] ?? defaultOwner).toString();
-        final rawCreatedAt = map['contributedAt'] ?? map['createdAt'];
-        final createdAt = rawCreatedAt != null
-            ? (DateTime.tryParse(rawCreatedAt.toString())?.toLocal() ??
+
+        final by = item['by'] is Map ? item['by'] as Map : null;
+        final owner = (by?['name'] ?? defaultOwner).toString();
+
+        final rawDate = item['contributedAt'];
+        final date = rawDate != null
+            ? (DateTime.tryParse(rawDate.toString())?.toLocal() ??
                 DateTime.now())
             : DateTime.now();
 
-        return _SavingRecord(
-          initial: nama.isNotEmpty ? nama.substring(0, 1).toUpperCase() : 'A',
-          amount: nominal,
-          date: _formatDate(createdAt),
-          time: _formatTime(createdAt),
-          owner: nama,
+        loadedRecords.add(
+          _SavingRecord(
+            initial: owner.trim().isNotEmpty
+                ? owner.trim().substring(0, 1).toUpperCase()
+                : 'A',
+            amount: amount,
+            date: _formatDate(date),
+            time: _formatTime(date),
+            owner: owner,
+          ),
         );
-      }).toList();
+      }
+
       if (!mounted) return;
 
       setState(() {
-        _activeGoalId = goalId;
+        if (planTitle != null) {
+          _planTitle = planTitle;
+        } else if ((data['title'] ?? '').toString().trim().isNotEmpty) {
+          _planTitle = data['title'].toString().trim();
+        }
+
         _records = loadedRecords;
       });
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _errorMessage = e.message;
-      });
     } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _errorMessage = e.toString();
-      });
+      if (mounted) {
+        setState(() {
+          _errorMessage = e is ApiException ? e.message : e.toString();
+        });
+      }
+
+      if (rethrowError) rethrow;
     } finally {
       if (mounted) {
         setState(() {
@@ -230,48 +273,28 @@ class _TabunganPageState extends State<TabunganPage> {
   // ============================================================
 
   Future<void> _addSaving() async {
-    final amount = int.tryParse(_budgetController.text);
+    final amount = int.tryParse(_budgetController.text.trim());
 
     if (amount == null || amount <= 0) {
-      _showMessage(
-        'Masukkan nominal tabungan terlebih dahulu',
-      );
+      _showMessage('Masukkan nominal tabungan terlebih dahulu');
       return;
     }
+
+    if (!mounted) return;
 
     setState(() {
       _isSaving = true;
     });
 
     try {
-      var planId = await app_session.Session.getPlanId();
-      if (planId == null) {
-        final profile = await app_session.Session.getUserProfile();
-        final userName = profile['name']?.trim();
-        final defaultTitle = (userName != null && userName.isNotEmpty)
-            ? 'Pernikahan $userName'
-            : 'Rencana Pernikahan';
+      final planId = await _getActivePlanId();
 
-        final createdPlan = await WeddingFeatureService.saveOrUpdatePlan(
-          title: defaultTitle,
-          weddingDate: DateTime.now().add(const Duration(days: 180)),
-          totalBudget: 0,
-        );
-        planId = createdPlan['id'].toString();
-      }
-
-      var goalId = _activeGoalId;
-      if (goalId == null) {
-        await _fetchTabungan();
-        goalId = _activeGoalId;
-      }
-      if (goalId == null) {
-        throw ApiException('Target tabungan belum tersedia.', 404);
-      }
-
+      // Backend menerima planId, bukan goalId.
+      // SavingsService akan mencari/membuat goal secara otomatis.
       await ApiClient.post(
-        '/savings/goals/$goalId/contributions',
+        '/savings/contributions',
         body: {
+          'planId': planId,
           'amount': amount,
           'contributedAt': DateTime.now().toUtc().toIso8601String(),
           'description': 'Setoran tabungan bersama',
@@ -280,14 +303,12 @@ class _TabunganPageState extends State<TabunganPage> {
 
       _budgetController.clear();
 
-      // Ambil ulang data setelah berhasil menyimpan.
-      await _fetchTabungan();
+      // Ambil ulang total dan riwayat dari backend.
+      await _fetchTabungan(rethrowError: true);
 
       if (!mounted) return;
 
-      _showMessage(
-        'Catatan tabungan berhasil ditambahkan',
-      );
+      _showMessage('Catatan tabungan berhasil ditambahkan');
     } on ApiException catch (e) {
       _showMessage(e.message);
     } catch (e) {

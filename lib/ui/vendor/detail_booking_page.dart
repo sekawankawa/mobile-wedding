@@ -44,7 +44,7 @@ class VendorDetailBookingPage extends StatelessWidget {
                     20,
                     20,
                   ),
-                  child: _buildDetailContent(),
+                  child: _buildDetailContent(context),
                 ),
               ),
             ],
@@ -84,7 +84,7 @@ class VendorDetailBookingPage extends StatelessWidget {
   }
 
   // Kartu utama detail booking
-  Widget _buildDetailContent() {
+  Widget _buildDetailContent(BuildContext context) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -119,7 +119,7 @@ class VendorDetailBookingPage extends StatelessWidget {
 
           const SizedBox(height: 24),
 
-          _buildActionButtons(),
+          _buildActionButtons(context),
         ],
       ),
     );
@@ -140,25 +140,18 @@ class VendorDetailBookingPage extends StatelessWidget {
                 color: _rose,
               ),
             ),
-            const Text(
-              'Diajukan 19 Januari 2031',
-              style: TextStyle(
-                fontSize: 8,
-                color: _hint,
-              ),
+            Text(
+              booking.dibuatPada == '-' ? 'Tanggal pengajuan tidak tersedia' : 'Diajukan ${booking.dibuatPada}',
+              style: const TextStyle(fontSize: 8, color: _hint),
             ),
           ],
         ),
 
         const SizedBox(height: 8),
 
-        const Text(
-          'Deka & Nayla',
-          style: TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.bold,
-            color: Colors.black,
-          ),
+        Text(
+          booking.namaPelanggan,
+          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.black),
         ),
 
         const SizedBox(height: 6),
@@ -203,26 +196,14 @@ class VendorDetailBookingPage extends StatelessWidget {
 
             const SizedBox(width: 12),
 
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Nayla zalfa & Aurelio Deca',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                  Text(booking.namaPelanggan, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
                   SizedBox(height: 3),
-                  Text(
-                    '085810271033',
-                    style: TextStyle(fontSize: 9),
-                  ),
-                  Text(
-                    'nayla@gmail.com',
-                    style: TextStyle(fontSize: 9),
-                  ),
+                  Text('Kontak pelanggan tidak tersedia pada endpoint booking vendor.', style: TextStyle(fontSize: 9)),
+                  Text('Email tidak tersedia.', style: TextStyle(fontSize: 9)),
                 ],
               ),
             ),
@@ -274,10 +255,7 @@ class VendorDetailBookingPage extends StatelessWidget {
 
                   const SizedBox(height: 3),
 
-                  const Text(
-                    'Detail singkat',
-                    style: TextStyle(fontSize: 9),
-                  ),
+                  const Text('Detail paket tidak tersedia pada endpoint daftar booking.', style: TextStyle(fontSize: 9)),
 
                   const SizedBox(height: 8),
 
@@ -296,8 +274,8 @@ class VendorDetailBookingPage extends StatelessWidget {
 
         const SizedBox(height: 8),
 
-        _detailRow('Jumlah tamu', '1000 pax'),
-        _detailRow('Jenis venue', 'Hotel'),
+        _detailRow('Jumlah tamu', booking.jumlahTamu == '-' ? '-' : '${booking.jumlahTamu} pax'),
+        _detailRow('Jenis venue', 'Tidak tersedia'),
       ],
     );
   }
@@ -314,7 +292,7 @@ class VendorDetailBookingPage extends StatelessWidget {
         const SizedBox(height: 8),
 
         _detailRow('Tanggal acara', booking.tanggal),
-        _detailRow('Waktu acara', '07:00 - 18:00 WIB'),
+        _detailRow('Waktu acara', 'Tidak tersedia'),
         _detailRow('Lokasi', booking.lokasi),
       ],
     );
@@ -333,14 +311,7 @@ class VendorDetailBookingPage extends StatelessWidget {
 
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: 10),
-          child: Text(
-            'Kami berharap dekorasi menggunakan nuansa '
-            'dusty rose dan champagne.',
-            style: TextStyle(
-              fontSize: 10,
-              height: 1.4,
-            ),
-          ),
+          child: Text('Catatan pelanggan tidak tersedia pada endpoint daftar booking.', style: TextStyle(fontSize: 10, height: 1.4)),
         ),
       ],
     );
@@ -378,13 +349,7 @@ class VendorDetailBookingPage extends StatelessWidget {
                 color: const Color(0xFFE7B6B0),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Text(
-                'Belum Dibayar',
-                style: TextStyle(
-                  fontSize: 8,
-                  color: Colors.white,
-                ),
-              ),
+              child: const Text('Status bukti transaksi tidak tersedia', style: TextStyle(fontSize: 8, color: Colors.white)),
             ),
           ],
         ),
@@ -393,14 +358,14 @@ class VendorDetailBookingPage extends StatelessWidget {
   }
 
   // Tombol tindakan vendor
-  Widget _buildActionButtons() {
+  Widget _buildActionButtons(BuildContext context) {
     return Column(
       children: [
         SizedBox(
           width: double.infinity,
           height: 38,
           child: ElevatedButton(
-            onPressed: () {},
+            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Endpoint persetujuan booking belum tersedia pada backend yang diberikan.'))),
             style: ElevatedButton.styleFrom(
               backgroundColor: _rose,
               foregroundColor: Colors.white,
@@ -418,22 +383,22 @@ class VendorDetailBookingPage extends StatelessWidget {
 
         const SizedBox(height: 8),
 
-        _outlinedButton('Tolak Tanggal'),
+        _outlinedButton('Tolak Tanggal', context),
 
         const SizedBox(height: 8),
 
-        _outlinedButton('Hubungi Pelanggan'),
+        _outlinedButton('Hubungi Pelanggan', context),
       ],
     );
   }
 
   // Tombol outline
-  Widget _outlinedButton(String text) {
+  Widget _outlinedButton(String text, BuildContext context) {
     return SizedBox(
       width: double.infinity,
       height: 38,
       child: OutlinedButton(
-        onPressed: () {},
+        onPressed: () => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$text belum dapat diproses karena endpoint backend tidak tersedia.'))),
         style: OutlinedButton.styleFrom(
           foregroundColor: _rose,
           side: const BorderSide(color: _rose),

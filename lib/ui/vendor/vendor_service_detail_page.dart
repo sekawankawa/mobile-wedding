@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'vendor_api_service.dart';
 
 class VendorServiceDetailPage extends StatefulWidget {
   final Map<String, dynamic> service;
@@ -23,6 +24,7 @@ class _VendorServiceDetailPageState
   static const String _serif = 'PlayfairDisplay';
 
   late bool _isActive;
+  bool _isSaving = false;
 
   @override
   void initState() {
@@ -30,23 +32,75 @@ class _VendorServiceDetailPageState
     _isActive = widget.service['status'] == 'Aktif';
   }
 
-  // Mengubah status layanan.
-  void _toggleStatus() {
-    setState(() {
-      _isActive = !_isActive;
-      widget.service['status'] = _isActive ? 'Aktif' : 'Nonaktif';
-    });
+  // Perubahan status disimpan ke backend.
+  Future<void> _toggleStatus() async {
+    final id = widget.service['id']?.toString();
+    if (id == null || id.isEmpty || _isSaving) return;
+    final next = !_isActive;
+    setState(() => _isSaving = true);
+    try {
+      await VendorApiService.updateService(id, {'isActive': next});
+      if (!mounted) return;
+      setState(() {
+        _isActive = next;
+        widget.service['isActive'] = next;
+        widget.service['status'] = next ? 'Aktif' : 'Nonaktif';
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(next ? 'Layanan berhasil diaktifkan' : 'Layanan berhasil dinonaktifkan')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal mengubah status: $e')));
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          _isActive
-              ? 'Layanan berhasil diaktifkan'
-              : 'Layanan berhasil dinonaktifkan',
-        ),
-        duration: const Duration(seconds: 2),
-      ),
-    );
+  Future<void> _editService() async {
+    final id = widget.service['id']?.toString();
+    if (id == null || id.isEmpty) return;
+    final name = TextEditingController(text: (widget.service['name'] ?? '').toString());
+    final description = TextEditingController(text: (widget.service['description'] ?? '').toString());
+    final price = TextEditingController(text: (widget.service['priceValue'] ?? '').toString());
+    final formKey = GlobalKey<FormState>();
+    final saved = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Edit Layanan'),
+      content: Form(key: formKey, child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextFormField(controller: name, decoration: const InputDecoration(labelText: 'Nama layanan'), validator: (v) => v == null || v.trim().isEmpty ? 'Nama wajib diisi' : null),
+        TextFormField(controller: description, decoration: const InputDecoration(labelText: 'Deskripsi'), maxLines: 3),
+        TextFormField(controller: price, decoration: const InputDecoration(labelText: 'Harga'), keyboardType: TextInputType.number, validator: (v) => num.tryParse(v ?? '') == null ? 'Harga tidak valid' : null),
+      ])),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+        ElevatedButton(onPressed: () async {
+          if (!formKey.currentState!.validate()) return;
+          try {
+            await VendorApiService.updateService(id, {
+              'name': name.text.trim(),
+              'description': description.text.trim(),
+              'price': num.parse(price.text),
+            });
+            if (ctx.mounted) Navigator.pop(ctx, true);
+          } catch (e) {
+            if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('Gagal mengubah layanan: $e')));
+          }
+        }, child: const Text('Simpan')),
+      ],
+    ));
+    final updatedName = name.text.trim();
+    final updatedDescription = description.text.trim();
+    final updatedPrice = num.tryParse(price.text);
+    name.dispose(); description.dispose(); price.dispose();
+    if (saved == true && mounted) {
+      setState(() {
+        widget.service['name'] = updatedName;
+        widget.service['description'] = updatedDescription;
+        widget.service['priceValue'] = updatedPrice ?? widget.service['priceValue'];
+        widget.service['price'] = 'Rp${widget.service['priceValue']}';
+      });
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Layanan berhasil diperbarui')));
+    }
   }
 
   // Tombol kembali dan judul halaman.
@@ -319,13 +373,7 @@ class _VendorServiceDetailPageState
           child: SizedBox(
             height: 33,
             child: ElevatedButton(
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Halaman edit layanan belum dibuat'),
-                  ),
-                );
-              },
+              onPressed: _editService,
               style: ElevatedButton.styleFrom(
                 backgroundColor: _rose,
                 foregroundColor: Colors.white,
@@ -348,7 +396,7 @@ class _VendorServiceDetailPageState
           child: SizedBox(
             height: 33,
             child: ElevatedButton(
-              onPressed: _toggleStatus,
+              onPressed: _isSaving ? null : _toggleStatus,
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.white,
                 foregroundColor: _rose,
@@ -358,7 +406,7 @@ class _VendorServiceDetailPageState
                 ),
               ),
               child: Text(
-                _isActive ? 'Nonaktifkan' : 'Aktifkan',
+                _isSaving ? 'Menyimpan...' : (_isActive ? 'Nonaktifkan' : 'Aktifkan'),
                 style: const TextStyle(fontSize: 11),
               ),
             ),

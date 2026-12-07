@@ -2,6 +2,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'vendor_service_detail_page.dart';
+import 'vendor_api_service.dart';
 
 class VendorServicesPage extends StatefulWidget {
   const VendorServicesPage({super.key});
@@ -22,22 +23,45 @@ class _VendorServicesPageState extends State<VendorServicesPage> {
   String _selectedFilter = 'Semua';
   bool _hasNotification = true;
 
-  final List<Map<String, dynamic>> _services = [
-    {
-      'name': 'Nama Layanan',
-      'description': 'Deskripsi singkat layanan.',
-      'price': 'Rp1.900.000',
-      'type': 'Dekorasi',
-      'updatedAt': '01 Desember 2026',
-      'information': [
-        'Dekorasi untuk 500 tamu',
-        'Termasuk bunga dan backdrop',
-        'Termasuk pemasangan dan pembongkaran',
-      ],
-      'imageUrl': '',
-      'status': 'Aktif',
-    },
-  ];
+  final List<Map<String, dynamic>> _services = [];
+  bool _isLoading = true;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadServices();
+  }
+
+  Future<void> _loadServices() async {
+    if (mounted) setState(() { _isLoading = true; _errorMessage = null; });
+    try {
+      final rows = await VendorApiService.serviceItems();
+      final items = rows.whereType<Map>().map((raw) {
+        final item = Map<String, dynamic>.from(raw);
+        final category = VendorApiService.asMap(item['category']);
+        final active = item['isActive'] == true;
+        final price = num.tryParse((item['price'] ?? 0).toString()) ?? 0;
+        return <String, dynamic>{
+          ...item,
+          'name': item['name'] ?? 'Nama Layanan',
+          'description': item['description'] ?? '',
+          'priceValue': price,
+          'price': 'Rp${price.toStringAsFixed(0)}',
+          'type': category['name'] ?? 'Layanan',
+          'updatedAt': item['updatedAt'] ?? item['createdAt'] ?? '-',
+          'information': <String>[],
+          'imageUrl': item['imageUrl'] ?? '',
+          'status': active ? 'Aktif' : 'Nonaktif',
+        };
+      }).toList();
+      if (!mounted) return;
+      setState(() { _services..clear()..addAll(items); _isLoading = false; });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() { _isLoading = false; _errorMessage = e.toString(); });
+    }
+  }
 
   @override
   void dispose() {
@@ -318,11 +342,9 @@ Widget _buildServiceCard(Map<String, dynamic> service) {
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (context) => VendorServiceDetailPage(
-            service: service,
-          ),
+          builder: (context) => VendorServiceDetailPage(service: service),
         ),
-      );
+      ).then((_) => _loadServices());
     },
     borderRadius: BorderRadius.circular(12),
     child: Container(
@@ -418,18 +440,100 @@ Widget _buildServiceCard(Map<String, dynamic> service) {
   );
 }
 
+  Future<void> _showCreateServiceDialog() async {
+    final nameController = TextEditingController();
+    final descriptionController = TextEditingController();
+    final priceController = TextEditingController();
+    List<dynamic> categories = [];
+    try {
+      categories = await VendorApiService.categories();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal memuat kategori layanan: $e')),
+      );
+      return;
+    }
+    if (!mounted) return;
+    String? categoryId = categories.isNotEmpty
+        ? VendorApiService.asMap(categories.first)['id']?.toString()
+        : null;
+    final formKey = GlobalKey<FormState>();
+    final created = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Tambah Layanan'),
+          content: SingleChildScrollView(
+            child: Form(
+              key: formKey,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                TextFormField(
+                  controller: nameController,
+                  decoration: const InputDecoration(labelText: 'Nama layanan'),
+                  validator: (v) => v == null || v.trim().isEmpty ? 'Nama wajib diisi' : null,
+                ),
+                TextFormField(
+                  controller: descriptionController,
+                  decoration: const InputDecoration(labelText: 'Deskripsi'),
+                ),
+                TextFormField(
+                  controller: priceController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Harga'),
+                  validator: (v) => (num.tryParse(v ?? '') == null || num.parse(v!) < 0) ? 'Harga tidak valid' : null,
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  value: categoryId,
+                  decoration: const InputDecoration(labelText: 'Kategori'),
+                  items: categories.map((c) {
+                    final item = VendorApiService.asMap(c);
+                    return DropdownMenuItem(value: item['id']?.toString(), child: Text((item['name'] ?? '').toString()));
+                  }).toList(),
+                  onChanged: (value) => setDialogState(() => categoryId = value),
+                  validator: (v) => v == null ? 'Kategori wajib dipilih' : null,
+                ),
+              ]),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Batal')),
+            ElevatedButton(
+              onPressed: () async {
+                if (!formKey.currentState!.validate() || categoryId == null) return;
+                try {
+                  await VendorApiService.createService({
+                    'categoryId': categoryId,
+                    'name': nameController.text.trim(),
+                    'description': descriptionController.text.trim(),
+                    'price': num.parse(priceController.text),
+                    'isActive': true,
+                  });
+                  if (dialogContext.mounted) Navigator.pop(dialogContext, true);
+                } catch (e) {
+                  if (dialogContext.mounted) ScaffoldMessenger.of(dialogContext).showSnackBar(
+                    SnackBar(content: Text('Gagal menambahkan layanan: $e')),
+                  );
+                }
+              },
+              child: const Text('Simpan'),
+            ),
+          ],
+        ),
+      ),
+    );
+    nameController.dispose();
+    descriptionController.dispose();
+    priceController.dispose();
+    if (created == true) _loadServices();
+  }
+
   Widget _buildAddButton() {
     return SizedBox(
       width: double.infinity,
       height: 39,
       child: ElevatedButton.icon(
-        onPressed: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Halaman tambah layanan belum dibuat'),
-            ),
-          );
-        },
+        onPressed: _showCreateServiceDialog,
         icon: const Icon(Icons.add_circle_outline, size: 18),
         label: const Text(
           'Tambah Layanan',
@@ -478,7 +582,10 @@ Widget _buildServiceCard(Map<String, dynamic> service) {
               children: [
                 _buildHeader(),
                 Expanded(
-                  child: SingleChildScrollView(
+                  child: RefreshIndicator(
+                    onRefresh: _loadServices,
+                    child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.fromLTRB(20, 5, 20, 25),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -511,7 +618,14 @@ Widget _buildServiceCard(Map<String, dynamic> service) {
                         const SizedBox(height: 8),
                         _buildFilters(),
                         const SizedBox(height: 12),
-                        if (_filteredServices.isEmpty)
+                        if (_isLoading)
+                          const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator(color: _rose)))
+                        else if (_errorMessage != null)
+                          Center(child: Padding(padding: const EdgeInsets.all(20), child: Column(children: [
+                            Text(_errorMessage!, style: const TextStyle(color: Colors.red, fontSize: 10), textAlign: TextAlign.center),
+                            TextButton(onPressed: _loadServices, child: const Text('Coba lagi')),
+                          ])))
+                        else if (_filteredServices.isEmpty)
                           const Center(
                             child: Padding(
                               padding: EdgeInsets.all(25),
@@ -530,7 +644,7 @@ Widget _buildServiceCard(Map<String, dynamic> service) {
                         _buildAddButton(),
                       ],
                     ),
-                  ),
+                  )),
                 ),
               ],
             ),

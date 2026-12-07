@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-
-import 'vendor_home_page.dart';
+import '../../services/api_client.dart';
+import './vendor_api_service.dart';
 
 class VendorPage extends StatefulWidget {
   const VendorPage({super.key});
@@ -12,10 +12,16 @@ class VendorPage extends StatefulWidget {
 class _VendorPageState extends State<VendorPage> {
   final _formKey = GlobalKey<FormState>();
 
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
   final _ownerController = TextEditingController();
   final _businessController = TextEditingController();
+  final _cityController = TextEditingController();
   final _addressController = TextEditingController();
   final _phoneController = TextEditingController();
+
+  bool _obscurePassword = true;
+  bool _isLoading = false;
 
   static const Color _rose = Color(0xFFC58A85);
   static const Color _dark = Color(0xFF3D3533);
@@ -23,11 +29,84 @@ class _VendorPageState extends State<VendorPage> {
 
   @override
   void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
     _ownerController.dispose();
     _businessController.dispose();
+    _cityController.dispose();
     _addressController.dispose();
     _phoneController.dispose();
     super.dispose();
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  String? _validateEmail(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Email wajib diisi';
+    }
+    final emailRegex = RegExp(
+      r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$',
+    );
+    if (!emailRegex.hasMatch(value.trim())) {
+      return 'Format email tidak valid';
+    }
+    return null;
+  }
+
+  String? _validatePassword(String? value) {
+    if (value == null || value.isEmpty) {
+      return 'Password wajib diisi';
+    }
+    if (value.length < 8 || value.length > 64) {
+      return 'Password minimal 8 karakter dan maksimal 64 karakter';
+    }
+    final hasLetter = RegExp(r'[A-Za-z]').hasMatch(value);
+    final hasDigit = RegExp(r'\d').hasMatch(value);
+    if (!hasLetter || !hasDigit) {
+      return 'Password harus merupakan gabungan huruf dan angka';
+    }
+    return null;
+  }
+
+  String? _validateName(String? value, String label) {
+    if (value == null || value.trim().isEmpty) {
+      return '$label wajib diisi';
+    }
+    final text = value.trim();
+    if (text.length < 2 || text.length > 150) {
+      return '$label minimal 2 karakter dan maksimal 150 karakter';
+    }
+    return null;
+  }
+
+  String? _validateCity(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Kota wajib diisi';
+    }
+    if (value.trim().length > 100) {
+      return 'Kota maksimal 100 karakter';
+    }
+    return null;
+  }
+
+  String? _validatePhone(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Nomor HP wajib diisi';
+    }
+    final phone = value.trim();
+    if (!RegExp(r'^\+?[0-9]+$').hasMatch(phone)) {
+      return 'Nomor HP hanya boleh berisi angka dan tanda + di awal';
+    }
+    if (phone.length < 8 || phone.length > 10) {
+      return 'Nomor HP harus 8–10 karakter';
+    }
+    return null;
   }
 
   Widget _field(
@@ -35,6 +114,9 @@ class _VendorPageState extends State<VendorPage> {
     TextEditingController controller, {
     int maxLines = 1,
     TextInputType keyboardType = TextInputType.text,
+    bool obscureText = false,
+    Widget? suffixIcon,
+    String? Function(String?)? validator,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -52,11 +134,13 @@ class _VendorPageState extends State<VendorPage> {
           controller: controller,
           maxLines: maxLines,
           keyboardType: keyboardType,
+          obscureText: obscureText,
           decoration: InputDecoration(
             hintText: 'Masukkan $label',
             hintStyle: const TextStyle(color: _hint, fontSize: 13),
             filled: true,
             fillColor: Colors.white,
+            suffixIcon: suffixIcon,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 16,
               vertical: 14,
@@ -74,24 +158,46 @@ class _VendorPageState extends State<VendorPage> {
               borderSide: const BorderSide(color: _rose, width: 1.5),
             ),
           ),
-          validator: (value) {
-            if (value == null || value.trim().isEmpty) {
-              return '$label wajib diisi';
-            }
-            return null;
-          },
+          validator:
+              validator ??
+              (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return '$label wajib diisi';
+                }
+                return null;
+              },
         ),
       ],
     );
   }
 
-  void _submitApplication() {
+  Future<void> _submitApplication() async {
+    if (_isLoading) return;
     if (!_formKey.currentState!.validate()) return;
 
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (context) => const VendorHomePage()),
-    );
+    setState(() => _isLoading = true);
+    try {
+      await VendorApiService.register(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+        name: _ownerController.text.trim(),
+        store_name: _businessController.text.trim(),
+        city: _cityController.text.trim(),
+        address: _addressController.text.trim(),
+        phone: _phoneController.text.trim(),
+      );
+
+      if (!mounted) return;
+      _showMessage('Pengajuan mitra vendor berhasil dikirim');
+      Navigator.pop(context);
+    } on ApiException catch (e) {
+      _showMessage(e.message);
+    } catch (e) {
+      debugPrint('Vendor register error: $e');
+      _showMessage('Gagal terhubung ke server');
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -112,6 +218,7 @@ class _VendorPageState extends State<VendorPage> {
           padding: const EdgeInsets.all(20),
           child: Form(
             key: _formKey,
+            autovalidateMode: AutovalidateMode.onUserInteraction,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -131,10 +238,55 @@ class _VendorPageState extends State<VendorPage> {
                 ),
                 const SizedBox(height: 25),
 
-                _field('Nama Owner/Penanggung Jawab', _ownerController),
+                _field(
+                  'Email',
+                  _emailController,
+                  keyboardType: TextInputType.emailAddress,
+                  validator: _validateEmail,
+                ),
                 const SizedBox(height: 18),
 
-                _field('Nama Perusahaan', _businessController),
+                _field(
+                  'Password',
+                  _passwordController,
+                  obscureText: _obscurePassword,
+                  validator: _validatePassword,
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      _obscurePassword
+                          ? Icons.visibility_off
+                          : Icons.visibility,
+                      color: _hint,
+                    ),
+                    onPressed: () {
+                      setState(() {
+                        _obscurePassword = !_obscurePassword;
+                      });
+                    },
+                  ),
+                ),
+                const SizedBox(height: 18),
+
+                _field(
+                  'Nama Owner/Penanggung Jawab',
+                  _ownerController,
+                  validator: (v) =>
+                      _validateName(v, 'Nama Owner/Penanggung Jawab'),
+                ),
+                const SizedBox(height: 18),
+
+                _field(
+                  'Nama Perusahaan',
+                  _businessController,
+                  validator: (v) => _validateName(v, 'Nama Perusahaan'),
+                ),
+                const SizedBox(height: 18),
+
+                _field(
+                  'Kota',
+                  _cityController,
+                  validator: _validateCity,
+                ),
                 const SizedBox(height: 18),
 
                 _field('Alamat', _addressController, maxLines: 3),
@@ -144,13 +296,14 @@ class _VendorPageState extends State<VendorPage> {
                   'Nomor HP',
                   _phoneController,
                   keyboardType: TextInputType.phone,
+                  validator: _validatePhone,
                 ),
                 const SizedBox(height: 30),
 
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: _submitApplication,
+                    onPressed: _isLoading ? null : _submitApplication,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _rose,
                       foregroundColor: Colors.white,
@@ -159,7 +312,16 @@ class _VendorPageState extends State<VendorPage> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    child: const Text('Kirim Pengajuan'),
+                    child: _isLoading
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text('Kirim Pengajuan'),
                   ),
                 ),
               ],
