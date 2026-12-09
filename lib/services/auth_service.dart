@@ -1,4 +1,5 @@
 import 'package:google_sign_in/google_sign_in.dart';
+
 import 'api_client.dart';
 import 'session.dart';
 
@@ -18,7 +19,7 @@ class AuthService {
     );
   }
 
-  static Future<void> login({
+  static Future<String> login({
     required String email,
     required String password,
   }) async {
@@ -27,7 +28,7 @@ class AuthService {
       withAuth: false,
       body: {'email': email, 'password': password},
     );
-    await _persistAuthResponse(data);
+    return _persistAuthResponse(data);
   }
 
   static Future<void> register({
@@ -95,7 +96,7 @@ class AuthService {
     }
   }
 
-  static Future<void> _persistAuthResponse(Map<String, dynamic> data) async {
+  static Future<String> _persistAuthResponse(Map<String, dynamic> data) async {
     final user = data['user'] as Map<String, dynamic>;
     await Session.saveAuth(
       accessToken: data['accessToken'] as String,
@@ -110,6 +111,7 @@ class AuthService {
     } catch (_) {
       // Plan akan dimuat ulang saat halaman fitur dibuka.
     }
+    return (user['role'] ?? 'user').toString();
   }
 
   static Future<String?> syncActivePlan() async {

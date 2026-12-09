@@ -98,7 +98,7 @@ class _VendorBookingPageState extends State<VendorBookingPage> {
       );
       final rows = _extractBookingRows(response);
       final bookings = rows
-          .whereType<Map>()
+          .whereType()
           .map((row) => _bookingFromJson(Map<String, dynamic>.from(row)))
           .toList();
 
@@ -129,7 +129,8 @@ class _VendorBookingPageState extends State<VendorBookingPage> {
     if (response is Map) {
       // Mendukung bentuk hasil paginate: {items: []}, {data: []},
       // atau {data: {items: []}}.
-      final items = response['items'] ??
+      final items =
+          response['items'] ??
           response['results'] ??
           response['data'] ??
           response['records'];
@@ -145,9 +146,13 @@ class _VendorBookingPageState extends State<VendorBookingPage> {
   Booking _bookingFromJson(Map<String, dynamic> json) {
     final statusCode = (json['status'] ?? '').toString().toLowerCase();
     final eventDate = (json['eventDate'] ?? '').toString();
-    final eventDay = eventDate.length >= 10 ? eventDate.substring(0, 10) : eventDate;
-    final isPast = eventDay.isNotEmpty &&
-        eventDay.compareTo(DateTime.now().toIso8601String().substring(0, 10)) < 0;
+    final eventDay = eventDate.length >= 10
+        ? eventDate.substring(0, 10)
+        : eventDate;
+    final isPast =
+        eventDay.isNotEmpty &&
+        eventDay.compareTo(DateTime.now().toIso8601String().substring(0, 10)) <
+            0;
 
     String displayStatus;
     if (statusCode == 'pending') {
@@ -450,8 +455,8 @@ class _VendorBookingPageState extends State<VendorBookingPage> {
                 ],
               ),
               ElevatedButton(
-                onPressed: () {
-                  Navigator.push(
+                onPressed: () async {
+                  final changed = await Navigator.push<bool>(
                     context,
                     MaterialPageRoute(
                       builder: (context) {
@@ -459,6 +464,9 @@ class _VendorBookingPageState extends State<VendorBookingPage> {
                       },
                     ),
                   );
+                  if (changed == true && mounted) {
+                    _loadBookings();
+                  }
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _rose,
@@ -507,7 +515,11 @@ class _VendorBookingPageState extends State<VendorBookingPage> {
         ),
         child: Column(
           children: [
-            const Icon(Icons.cloud_off_outlined, color: Color(0xFFC58A85), size: 28),
+            const Icon(
+              Icons.cloud_off_outlined,
+              color: Color(0xFFC58A85),
+              size: 28,
+            ),
             const SizedBox(height: 8),
             Text(
               _errorMessage!,
@@ -542,18 +554,6 @@ class _VendorBookingPageState extends State<VendorBookingPage> {
       children: bookings.map((booking) {
         return _buildBookingCard(booking);
       }).toList(),
-    );
-  }
-
-  void _updateBookingStatus(Booking booking, String status) {
-    // Backend vendor-dashboard saat ini hanya menyediakan GET booking.
-    // Jangan mengubah status secara lokal seolah-olah tersimpan di database.
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Endpoint perubahan status booking belum tersedia di backend.',
-        ),
-      ),
     );
   }
 
@@ -830,7 +830,10 @@ class _VendorBookingPageState extends State<VendorBookingPage> {
                         ),
                       );
                     } else if (index == 3) {
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => const ChatPage()));
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const ChatPage()),
+                      );
                     }
                   },
                 ),

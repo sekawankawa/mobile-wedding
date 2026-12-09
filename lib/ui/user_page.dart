@@ -49,24 +49,16 @@ class _UserPageState extends State<UserPage> {
   ];
 
   // CONTROLLER EDIT PROFIL
-  final TextEditingController _fullNameController =
-      TextEditingController();
-  final TextEditingController _nicknameController =
-      TextEditingController();
-  final TextEditingController _ageController =
-      TextEditingController();
-  final TextEditingController _genderController =
-      TextEditingController();
-  final TextEditingController _domicileController =
-      TextEditingController();
-  final TextEditingController _phoneController =
-      TextEditingController();
+  final TextEditingController _fullNameController = TextEditingController();
+  final TextEditingController _nicknameController = TextEditingController();
+  final TextEditingController _ageController = TextEditingController();
+  final TextEditingController _genderController = TextEditingController();
+  final TextEditingController _domicileController = TextEditingController();
+  final TextEditingController _phoneController = TextEditingController();
 
   // CONTROLLER EDIT PERNIKAHAN
-  final TextEditingController _partnerController =
-      TextEditingController();
-  final TextEditingController _locationController =
-      TextEditingController();
+  final TextEditingController _partnerController = TextEditingController();
+  final TextEditingController _locationController = TextEditingController();
 
   // DATA PROFIL
   String? fullName;
@@ -121,10 +113,7 @@ class _UserPageState extends State<UserPage> {
   }
 
   Future<void> _loadAllData() async {
-    await Future.wait([
-      _fetchUserProfile(),
-      _fetchWeddingData(),
-    ]);
+    await Future.wait([_fetchUserProfile(), _fetchWeddingData()]);
   }
 
   Future<void> _fetchUserProfile() async {
@@ -155,17 +144,15 @@ class _UserPageState extends State<UserPage> {
         final userMap = response['user'] is Map<String, dynamic>
             ? response['user'] as Map<String, dynamic>
             : (response['data'] is Map<String, dynamic>
-                ? response['data'] as Map<String, dynamic>
-                : response);
+                  ? response['data'] as Map<String, dynamic>
+                  : response);
 
-        final fetchedName =
-            (userMap['fullName'] ?? userMap['name'] ?? fullName)
-                ?.toString();
+        final fetchedName = (userMap['fullName'] ?? userMap['name'] ?? fullName)
+            ?.toString();
 
         final fetchedNickname =
             (userMap['nickname'] ??
-                    (fetchedName != null &&
-                            fetchedName.trim().isNotEmpty
+                    (fetchedName != null && fetchedName.trim().isNotEmpty
                         ? fetchedName.trim().split(' ').first
                         : null))
                 ?.toString();
@@ -178,28 +165,22 @@ class _UserPageState extends State<UserPage> {
           age = userMap['age']?.toString();
           gender = userMap['gender']?.toString();
 
-          domicile = [
-            userMap['city'],
-            userMap['province'],
-          ]
+          domicile = [userMap['city'], userMap['province']]
               .where(
-                (value) =>
-                    value != null &&
-                    value.toString().trim().isNotEmpty,
+                (value) => value != null && value.toString().trim().isNotEmpty,
               )
               .join(', ');
 
           email = (userMap['email'] ?? email)?.toString();
 
-          phone = (userMap['phone'] ?? userMap['phoneNumber'])
-              ?.toString();
+          phone = (userMap['phone'] ?? userMap['phoneNumber'])?.toString();
 
-          profileImage = (
-            userMap['avatarUrl'] ??
-            userMap['profileImage'] ??
-            userMap['avatar'] ??
-            userMap['photoUrl']
-          )?.toString();
+          profileImage =
+              (userMap['avatarUrl'] ??
+                      userMap['profileImage'] ??
+                      userMap['avatar'] ??
+                      userMap['photoUrl'])
+                  ?.toString();
         });
       }
     } catch (e) {
@@ -220,9 +201,7 @@ class _UserPageState extends State<UserPage> {
           : null;
 
       final rawPartner =
-          plan['partnerName'] ??
-          plan['coupleName'] ??
-          plan['title'];
+          plan['partnerName'] ?? plan['coupleName'] ?? plan['title'];
 
       final rawLocation =
           plan['weddingLocation'] ??
@@ -236,9 +215,7 @@ class _UserPageState extends State<UserPage> {
         partnerName = rawPartner?.toString();
         _rawWeddingDate = parsedDate;
 
-        weddingDate = parsedDate != null
-            ? _formatDate(parsedDate)
-            : null;
+        weddingDate = parsedDate != null ? _formatDate(parsedDate) : null;
 
         weddingLocation = rawLocation?.toString();
 
@@ -259,9 +236,7 @@ class _UserPageState extends State<UserPage> {
 
     Navigator.pushAndRemoveUntil(
       context,
-      MaterialPageRoute(
-        builder: (context) => const LoginPage(),
-      ),
+      MaterialPageRoute(builder: (context) => const LoginPage()),
       (route) => false,
     );
   }
@@ -287,10 +262,7 @@ class _UserPageState extends State<UserPage> {
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [
-                        Color(0xFFFFF8F5),
-                        Color(0xFFF1CBC5),
-                      ],
+                      colors: [Color(0xFFFFF8F5), Color(0xFFF1CBC5)],
                     ),
                   ),
                 );
@@ -303,12 +275,7 @@ class _UserPageState extends State<UserPage> {
               children: [
                 Expanded(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(
-                      20,
-                      16,
-                      20,
-                      20,
-                    ),
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -414,11 +381,7 @@ class _UserPageState extends State<UserPage> {
         child: Stack(
           alignment: Alignment.center,
           children: [
-            const Icon(
-              Icons.notifications_none,
-              size: 22,
-              color: _dark,
-            ),
+            const Icon(Icons.notifications_none, size: 22, color: _dark),
 
             Positioned(
               top: 9,
@@ -449,20 +412,11 @@ class _UserPageState extends State<UserPage> {
         }
       },
       itemBuilder: (context) => const [
-        PopupMenuItem<String>(
-          value: 'edit',
-          child: Text('Edit Profil'),
-        ),
-        PopupMenuItem<String>(
-          value: 'logout',
-          child: Text('Keluar'),
-        ),
+        PopupMenuItem<String>(value: 'edit', child: Text('Edit Profil')),
+        PopupMenuItem<String>(value: 'logout', child: Text('Keluar')),
       ],
       child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 5,
-          vertical: 5,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(30),
@@ -478,11 +432,7 @@ class _UserPageState extends State<UserPage> {
           children: [
             _profileImage(size: 28),
             const SizedBox(width: 5),
-            const Icon(
-              Icons.keyboard_arrow_down,
-              size: 19,
-              color: _dark,
-            ),
+            const Icon(Icons.keyboard_arrow_down, size: 19, color: _dark),
           ],
         ),
       ),
@@ -508,10 +458,7 @@ class _UserPageState extends State<UserPage> {
         SizedBox(height: 3),
         Text(
           'Tentang dirimu dan hari bahagiamu.',
-          style: TextStyle(
-            fontSize: 11,
-            color: _hint,
-          ),
+          style: TextStyle(fontSize: 11, color: _hint),
         ),
       ],
     );
@@ -547,11 +494,7 @@ class _UserPageState extends State<UserPage> {
         color: Color(0xFFF5E4E0),
         shape: BoxShape.circle,
       ),
-      child: Icon(
-        Icons.person_outline,
-        size: size * 0.65,
-        color: _rose,
-      ),
+      child: Icon(Icons.person_outline, size: size * 0.65, color: _rose),
     );
   }
 
@@ -589,10 +532,7 @@ class _UserPageState extends State<UserPage> {
 
                 const Text(
                   'Calon pengantin',
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: _hint,
-                  ),
+                  style: TextStyle(fontSize: 10, color: _hint),
                 ),
               ],
             ),
@@ -601,28 +541,18 @@ class _UserPageState extends State<UserPage> {
           GestureDetector(
             onTap: _showEditProfile,
             child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 11,
-                vertical: 9,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
               decoration: BoxDecoration(
                 color: const Color(0xFFFFF0ED),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: const Row(
                 children: [
-                  Icon(
-                    Icons.edit_outlined,
-                    size: 14,
-                    color: _rose,
-                  ),
+                  Icon(Icons.edit_outlined, size: 14, color: _rose),
                   SizedBox(width: 5),
                   Text(
                     'Edit profil',
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: _rose,
-                    ),
+                    style: TextStyle(fontSize: 10, color: _rose),
                   ),
                 ],
               ),
@@ -669,15 +599,8 @@ class _UserPageState extends State<UserPage> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: _biodataItem(
-                      'Nama panggilan',
-                      nickname,
-                    ),
-                  ),
-                  Expanded(
-                    child: _biodataItem('Usia', age),
-                  ),
+                  Expanded(child: _biodataItem('Nama panggilan', nickname)),
+                  Expanded(child: _biodataItem('Usia', age)),
                 ],
               ),
 
@@ -686,21 +609,14 @@ class _UserPageState extends State<UserPage> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: _biodataItem('Gender', gender),
-                  ),
-                  Expanded(
-                    child: _biodataItem('Domisili', domicile),
-                  ),
+                  Expanded(child: _biodataItem('Gender', gender)),
+                  Expanded(child: _biodataItem('Domisili', domicile)),
                 ],
               ),
 
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 12),
-                child: Divider(
-                  color: _line,
-                  height: 1,
-                ),
+                child: Divider(color: _line, height: 1),
               ),
 
               _biodataItem('Email', email),
@@ -719,22 +635,13 @@ class _UserPageState extends State<UserPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 10,
-            color: _hint,
-          ),
-        ),
+        Text(label, style: const TextStyle(fontSize: 10, color: _hint)),
 
         const SizedBox(height: 3),
 
         Text(
           _display(value),
-          style: const TextStyle(
-            fontSize: 12,
-            color: _dark,
-          ),
+          style: const TextStyle(fontSize: 12, color: _dark),
         ),
       ],
     );
@@ -765,10 +672,7 @@ class _UserPageState extends State<UserPage> {
               onTap: _showEditWedding,
               child: const Text(
                 'Kelola',
-                style: TextStyle(
-                  fontSize: 10,
-                  color: _rose,
-                ),
+                style: TextStyle(fontSize: 10, color: _rose),
               ),
             ),
           ],
@@ -819,10 +723,7 @@ class _UserPageState extends State<UserPage> {
 
                         const Text(
                           'Merencanakan hari bahagia bersama',
-                          style: TextStyle(
-                            fontSize: 9,
-                            color: _hint,
-                          ),
+                          style: TextStyle(fontSize: 9, color: _hint),
                         ),
                       ],
                     ),
@@ -836,24 +737,14 @@ class _UserPageState extends State<UserPage> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: 8,
                 children: [
-                  const Icon(
-                    Icons.calendar_month,
-                    size: 13,
-                    color: _rose,
-                  ),
+                  const Icon(Icons.calendar_month, size: 13, color: _rose),
 
                   Text(
                     _display(weddingDate),
-                    style: const TextStyle(
-                      fontSize: 10,
-                      color: _dark,
-                    ),
+                    style: const TextStyle(fontSize: 10, color: _dark),
                   ),
 
-                  const Text(
-                    '·',
-                    style: TextStyle(color: _hint),
-                  ),
+                  const Text('·', style: TextStyle(color: _hint)),
 
                   const Icon(
                     Icons.location_on_outlined,
@@ -863,10 +754,7 @@ class _UserPageState extends State<UserPage> {
 
                   Text(
                     _display(weddingLocation),
-                    style: const TextStyle(
-                      fontSize: 10,
-                      color: _dark,
-                    ),
+                    style: const TextStyle(fontSize: 10, color: _dark),
                   ),
                 ],
               ),
@@ -887,8 +775,7 @@ class _UserPageState extends State<UserPage> {
     _locationController.text = weddingLocation ?? '';
 
     DateTime selectedDate =
-        _rawWeddingDate ??
-        DateTime.now().add(const Duration(days: 180));
+        _rawWeddingDate ?? DateTime.now().add(const Duration(days: 180));
 
     await showDialog(
       context: context,
@@ -902,10 +789,7 @@ class _UserPageState extends State<UserPage> {
 
               title: const Text(
                 'Kelola Pernikahan',
-                style: TextStyle(
-                  fontFamily: _serif,
-                  color: _dark,
-                ),
+                style: TextStyle(fontFamily: _serif, color: _dark),
               ),
 
               content: SingleChildScrollView(
@@ -946,13 +830,9 @@ class _UserPageState extends State<UserPage> {
                         color: _rose,
                       ),
 
-                      title: const Text(
-                        'Tanggal Pernikahan',
-                      ),
+                      title: const Text('Tanggal Pernikahan'),
 
-                      subtitle: Text(
-                        _formatDate(selectedDate),
-                      ),
+                      subtitle: Text(_formatDate(selectedDate)),
 
                       onTap: () async {
                         final picked = await showDatePicker(
@@ -978,10 +858,7 @@ class _UserPageState extends State<UserPage> {
                   onPressed: () {
                     Navigator.pop(dialogContext);
                   },
-                  child: const Text(
-                    'Batal',
-                    style: TextStyle(color: _hint),
-                  ),
+                  child: const Text('Batal', style: TextStyle(color: _hint)),
                 ),
 
                 ElevatedButton(
@@ -991,17 +868,14 @@ class _UserPageState extends State<UserPage> {
                   ),
 
                   onPressed: () async {
-                    final newPartner =
-                        _partnerController.text.trim();
+                    final newPartner = _partnerController.text.trim();
 
-                    final newLocation =
-                        _locationController.text.trim();
+                    final newLocation = _locationController.text.trim();
 
                     Navigator.pop(dialogContext);
 
                     try {
-                      final planId =
-                          await app_session.Session.getPlanId();
+                      final planId = await app_session.Session.getPlanId();
 
                       final isoDate = selectedDate
                           .toIso8601String()
@@ -1018,8 +892,7 @@ class _UserPageState extends State<UserPage> {
                           body: {
                             'title': titleValue,
                             'weddingDate': isoDate,
-                            if (newLocation.isNotEmpty)
-                              'city': newLocation,
+                            if (newLocation.isNotEmpty) 'city': newLocation,
                           },
                         );
                       } else {
@@ -1042,17 +915,13 @@ class _UserPageState extends State<UserPage> {
                         }
                       });
 
-                      _showMessage(
-                        'Data pernikahan berhasil diperbarui',
-                      );
+                      _showMessage('Data pernikahan berhasil diperbarui');
                     } on ApiException catch (e) {
                       _showMessage(e.message);
                     } catch (e) {
                       debugPrint('Update wedding error: $e');
 
-                      _showMessage(
-                        'Gagal memperbarui data pernikahan',
-                      );
+                      _showMessage('Gagal memperbarui data pernikahan');
                     }
                   },
 
@@ -1089,10 +958,7 @@ class _UserPageState extends State<UserPage> {
 
           title: const Text(
             'Edit Profil',
-            style: TextStyle(
-              fontFamily: _serif,
-              color: _dark,
-            ),
+            style: TextStyle(fontFamily: _serif, color: _dark),
           ),
 
           content: SingleChildScrollView(
@@ -1179,10 +1045,7 @@ class _UserPageState extends State<UserPage> {
               onPressed: () {
                 Navigator.pop(dialogContext);
               },
-              child: const Text(
-                'Batal',
-                style: TextStyle(color: _hint),
-              ),
+              child: const Text('Batal', style: TextStyle(color: _hint)),
             ),
 
             ElevatedButton(
@@ -1192,23 +1055,17 @@ class _UserPageState extends State<UserPage> {
               ),
 
               onPressed: () async {
-                final newFullName =
-                    _fullNameController.text.trim();
+                final newFullName = _fullNameController.text.trim();
 
-                final newNickname =
-                    _nicknameController.text.trim();
+                final newNickname = _nicknameController.text.trim();
 
-                final newAge =
-                    _ageController.text.trim();
+                final newAge = _ageController.text.trim();
 
-                final newGender =
-                    _genderController.text.trim();
+                final newGender = _genderController.text.trim();
 
-                final newDomicile =
-                    _domicileController.text.trim();
+                final newDomicile = _domicileController.text.trim();
 
-                final newPhone =
-                    _phoneController.text.trim();
+                final newPhone = _phoneController.text.trim();
 
                 Navigator.pop(dialogContext);
 
@@ -1222,45 +1079,40 @@ class _UserPageState extends State<UserPage> {
 
                 final normalizedGender =
                     genderValue.contains('perempuan') ||
-                            genderValue.contains('wanita') ||
-                            genderValue == 'female'
-                        ? 'female'
-                        : genderValue.contains('laki') ||
-                                genderValue.contains('pria') ||
-                                genderValue == 'male'
-                            ? 'male'
-                            : null;
+                        genderValue.contains('wanita') ||
+                        genderValue == 'female'
+                    ? 'female'
+                    : genderValue.contains('laki') ||
+                          genderValue.contains('pria') ||
+                          genderValue == 'male'
+                    ? 'male'
+                    : null;
 
                 final normalizedPhone = newPhone.replaceAll(
                   RegExp(r'[^0-9+]'),
                   '',
                 );
 
+                final parsedAge = int.tryParse(newAge);
+
                 final body = <String, dynamic>{
-                  if (newFullName.isNotEmpty)
-                    'name': newFullName,
+                  if (newFullName.isNotEmpty) 'name': newFullName,
 
-                  if (newNickname.isNotEmpty)
-                    'nickname': newNickname,
+                  if (newNickname.isNotEmpty) 'nickname': newNickname,
 
-                  if (normalizedGender != null)
-                    'gender': normalizedGender,
+                  if (parsedAge != null) 'age': parsedAge,
 
-                  if (domicileParts.isNotEmpty)
-                    'city': domicileParts.first,
+                  if (normalizedGender != null) 'gender': normalizedGender,
 
-                  if (domicileParts.length > 1)
-                    'province': domicileParts[1],
+                  if (domicileParts.isNotEmpty) 'city': domicileParts.first,
 
-                  if (normalizedPhone.isNotEmpty)
-                    'phone': normalizedPhone,
+                  if (domicileParts.length > 1) 'province': domicileParts[1],
+
+                  if (normalizedPhone.isNotEmpty) 'phone': normalizedPhone,
                 };
 
                 try {
-                  await ApiClient.patch(
-                    '/users/me',
-                    body: body,
-                  );
+                  await ApiClient.patch('/users/me', body: body);
 
                   if (!mounted) return;
 
@@ -1273,6 +1125,10 @@ class _UserPageState extends State<UserPage> {
                       nickname = newNickname;
                     } else if (newFullName.isNotEmpty) {
                       nickname = newFullName.split(' ').first;
+                    }
+
+                    if (parsedAge != null) {
+                      age = parsedAge.toString();
                     }
 
                     if (newGender.isNotEmpty) {
@@ -1288,19 +1144,13 @@ class _UserPageState extends State<UserPage> {
                     }
                   });
 
-                  _showMessage(
-                    newAge.isNotEmpty
-                        ? 'Profil tersimpan. Usia belum diubah karena backend menyimpan tanggal lahir, bukan angka usia.'
-                        : 'Profil berhasil diperbarui',
-                  );
+                  _showMessage('Profil berhasil diperbarui');
                 } on ApiException catch (e) {
                   _showMessage(e.message);
                 } catch (e) {
                   debugPrint('Update profile error: $e');
 
-                  _showMessage(
-                    'Gagal menyimpan profil ke server',
-                  );
+                  _showMessage('Gagal menyimpan profil ke server');
                 }
               },
 
@@ -1318,10 +1168,7 @@ class _UserPageState extends State<UserPage> {
 
   Widget _buildAccountMenu() {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: 15,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 15),
       decoration: BoxDecoration(
         color: Colors.white.withOpacity(0.94),
         borderRadius: BorderRadius.circular(12),
@@ -1329,55 +1176,31 @@ class _UserPageState extends State<UserPage> {
       child: Row(
         children: [
           Expanded(
-            child: _accountItem(
-              Icons.shield_outlined,
-              'Keamanan akun',
-              () {
-                _showMessage(
-                  'Halaman Keamanan Akun belum dihubungkan.',
-                );
-              },
-            ),
+            child: _accountItem(Icons.shield_outlined, 'Keamanan akun', () {
+              _showMessage('Halaman Keamanan Akun belum dihubungkan.');
+            }),
           ),
 
-          Container(
-            height: 25,
-            width: 1,
-            color: _line,
-          ),
+          Container(height: 25, width: 1, color: _line),
 
           const SizedBox(width: 10),
 
           Expanded(
-            child: _accountItem(
-              Icons.help_outline,
-              'Pusat bantuan',
-              () {
-                _showMessage(
-                  'Halaman Pusat Bantuan belum dihubungkan.',
-                );
-              },
-            ),
+            child: _accountItem(Icons.help_outline, 'Pusat bantuan', () {
+              _showMessage('Halaman Pusat Bantuan belum dihubungkan.');
+            }),
           ),
         ],
       ),
     );
   }
 
-  Widget _accountItem(
-    IconData icon,
-    String title,
-    VoidCallback onTap,
-  ) {
+  Widget _accountItem(IconData icon, String title, VoidCallback onTap) {
     return GestureDetector(
       onTap: onTap,
       child: Row(
         children: [
-          Icon(
-            icon,
-            size: 16,
-            color: _rose,
-          ),
+          Icon(icon, size: 16, color: _rose),
 
           const SizedBox(width: 7),
 
@@ -1386,18 +1209,11 @@ class _UserPageState extends State<UserPage> {
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 10,
-                color: _dark,
-              ),
+              style: const TextStyle(fontSize: 10, color: _dark),
             ),
           ),
 
-          const Icon(
-            Icons.chevron_right,
-            size: 17,
-            color: _hint,
-          ),
+          const Icon(Icons.chevron_right, size: 17, color: _hint),
         ],
       ),
     );
@@ -1410,17 +1226,11 @@ class _UserPageState extends State<UserPage> {
   Widget _buildBottomNav() {
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      padding: const EdgeInsets.symmetric(
-        horizontal: 8,
-        vertical: 11,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
       decoration: BoxDecoration(
         color: Colors.white.withOpacity(0.70),
         borderRadius: BorderRadius.circular(28),
-        border: Border.all(
-          color: Colors.white,
-          width: 1.2,
-        ),
+        border: Border.all(color: Colors.white, width: 1.2),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -1430,10 +1240,7 @@ class _UserPageState extends State<UserPage> {
             'Beranda',
             false,
             widget.onBerandaTap ??
-                () => navigateToBottomTab(
-                      context,
-                      AppRoutes.home,
-                    ),
+                () => navigateToBottomTab(context, AppRoutes.home),
           ),
 
           _navItem(
@@ -1441,10 +1248,7 @@ class _UserPageState extends State<UserPage> {
             'Rencana',
             false,
             widget.onRencanaTap ??
-                () => navigateToBottomTab(
-                      context,
-                      AppRoutes.rencana,
-                    ),
+                () => navigateToBottomTab(context, AppRoutes.rencana),
           ),
 
           _navItem(
@@ -1452,21 +1256,14 @@ class _UserPageState extends State<UserPage> {
             'Chat',
             false,
             widget.onChatTap ??
-                () => navigateToBottomTab(
-                      context,
-                      AppRoutes.chat,
-                    ),
+                () => navigateToBottomTab(context, AppRoutes.chat),
           ),
 
           _navItem(
             Icons.person_outline,
             'User',
             true,
-            () => navigateToBottomTab(
-              context,
-              AppRoutes.user,
-              isCurrent: true,
-            ),
+            () => navigateToBottomTab(context, AppRoutes.user, isCurrent: true),
           ),
         ],
       ),
@@ -1490,9 +1287,7 @@ class _UserPageState extends State<UserPage> {
             Icon(
               icon,
               size: 23,
-              color: selected
-                  ? _dark
-                  : const Color(0xFF8E8582),
+              color: selected ? _dark : const Color(0xFF8E8582),
             ),
 
             const SizedBox(height: 3),
@@ -1522,10 +1317,7 @@ class _UserPageState extends State<UserPage> {
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
-      ),
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
     );
   }
 
@@ -1536,9 +1328,7 @@ class _UserPageState extends State<UserPage> {
         onPressed: () {
           Navigator.push(
             context,
-            MaterialPageRoute(
-              builder: (context) => const VendorPage(),
-            ),
+            MaterialPageRoute(builder: (context) => const VendorPage()),
           );
         },
 
@@ -1546,9 +1336,7 @@ class _UserPageState extends State<UserPage> {
 
         label: const Text(
           'Ajukan sebagai Vendor',
-          style: TextStyle(
-            fontWeight: FontWeight.w600,
-          ),
+          style: TextStyle(fontWeight: FontWeight.w600),
         ),
 
         style: ElevatedButton.styleFrom(

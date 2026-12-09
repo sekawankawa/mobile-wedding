@@ -2,11 +2,13 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+
 import '../helpers/session.dart';
 import '../services/api_client.dart';
 import '../services/auth_service.dart';
 import 'home/home_page.dart';
 import 'register_page.dart';
+import 'vendor/vendor_home_page.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -16,8 +18,6 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
-  // Warna ditebak dari screenshot Figma.
-  // Ganti dengan kode hex asli dari Figma kalau berbeda.
   static const Color _rose = Color(0xFFC58A85);
   static const Color _pink = Color(0xFFE7B6B0);
   static const Color _textDark = Color(0xFF3D3533);
@@ -58,17 +58,20 @@ class _LoginPageState extends State<LoginPage> {
 
     setState(() => _isLoading = true);
     try {
-      await AuthService.login(email: id, password: password);
+      final role = await AuthService.login(email: id, password: password);
       Session.isLoggedIn = true;
 
       if (!mounted) return;
       _showMessage('Login berhasil');
 
-      // Buka Home dan hapus halaman sebelumnya,
+      // Buka halaman sesuai role dan hapus halaman sebelumnya,
       // jadi tombol back tidak kembali ke Login.
       Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(builder: (context) => const HomePage()),
+        MaterialPageRoute(
+          builder: (context) =>
+              role == 'vendor' ? const VendorHomePage() : const HomePage(),
+        ),
         (route) => false,
       );
     } on ApiException catch (e) {
