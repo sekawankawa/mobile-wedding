@@ -146,8 +146,9 @@ class _PencarianPageState extends State<PencarianPage> {
         guestCount: _guestCount,
         venue: _selectedVenue!,
       );
-      final result =
-          await _recommendationService.searchRecommendations(criteria);
+      final result = await _recommendationService.searchRecommendations(
+        criteria,
+      );
 
       if (!mounted) return;
       setState(() {
@@ -776,10 +777,7 @@ class _PencarianPageState extends State<PencarianPage> {
                   ),
                   child: const Text(
                     'Lihat Detail',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                   ),
                 ),
               ],
@@ -821,11 +819,7 @@ class _PencarianPageState extends State<PencarianPage> {
           Text(
             subtitle,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 11.5,
-              height: 1.4,
-              color: _hint,
-            ),
+            style: const TextStyle(fontSize: 11.5, height: 1.4, color: _hint),
           ),
         ],
       ),
@@ -838,8 +832,7 @@ class _PencarianPageState extends State<PencarianPage> {
       return _buildEmptyOrInitialState(
         icon: Icons.manage_search_outlined,
         title: 'Siap Mencari Paket Pernikahan',
-        subtitle:
-            'Masukkan anggaran, pilih tema, jumlah tamu, dan venue lalu tekan "Cari Rekomendasi Paket".',
+        subtitle: 'Masukkan anggaran, pilih tema, jumlah tamu, dan venue lalu tekan "Cari Rekomendasi Paket".',
       );
     }
 
@@ -847,14 +840,11 @@ class _PencarianPageState extends State<PencarianPage> {
       return _buildEmptyOrInitialState(
         icon: Icons.inventory_2_outlined,
         title: 'Belum ada paket yang sesuai',
-        subtitle:
-            'Tidak ditemukan paket untuk kombinasi anggaran, tema, jumlah tamu, dan venue tersebut. Coba sesuaikan kriteria pencarian Anda.',
+        subtitle: 'Tidak ditemukan paket untuk kombinasi anggaran, tema, jumlah tamu, dan venue tersebut. Coba sesuaikan kriteria pencarian Anda.',
       );
     }
 
-    return Column(
-      children: _packages.map(_buildPackageCard).toList(),
-    );
+    return Column(children: _packages.map(_buildPackageCard).toList());
   }
 
   // Navigasi bawah.
@@ -983,7 +973,10 @@ class _PencarianPageState extends State<PencarianPage> {
                                   ),
                                   Text(
                                     'Cari rekomendasi paket sesuai rencana pernikahanmu',
-                                    style: TextStyle(fontSize: 10, color: _hint),
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      color: _hint,
+                                    ),
                                   ),
                                 ],
                               ),

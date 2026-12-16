@@ -72,6 +72,23 @@ class VendorApiService {
     await ApiClient.delete('/vendors/me/service-items/$id');
   }
 
+  static Future<List<dynamic>> packages() async =>
+      asList(await ApiClient.get('/vendors/me/packages?page=1&limit=100'));
+
+  static Future<Map<String, dynamic>> createPackage(
+    Map<String, dynamic> body,
+  ) async => asMap(await ApiClient.post('/vendors/me/packages', body: body));
+
+  static Future<Map<String, dynamic>> updatePackage(
+    String id,
+    Map<String, dynamic> body,
+  ) async =>
+      asMap(await ApiClient.patch('/vendors/me/packages/$id', body: body));
+
+  static Future<void> deletePackage(String id) async {
+    await ApiClient.delete('/vendors/me/packages/$id');
+  }
+
   static Future<List<dynamic>> availability(String month) async =>
       asList(await ApiClient.get('/vendors/me/availability?month=$month'));
 
