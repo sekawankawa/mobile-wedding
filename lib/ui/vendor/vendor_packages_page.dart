@@ -14,7 +14,13 @@ class _VendorPackagesPageState extends State<VendorPackagesPage> {
   static const Color _rose = Color(0xFFC58A85);
   static const Color _dark = Color(0xFF3D3533);
   static const Color _hint = Color(0xFF9A8985);
-  static const List<String> _concepts = ['Rumah', 'Hotel', 'Outdoor', 'Hybrid'];
+  static const List<String> _concepts = [
+    'Rumah',
+    'Gedung',
+    'Hotel',
+    'Outdoor',
+    'Hybrid',
+  ];
 
   List<Map<String, dynamic>> _packages = [];
   List<Map<String, dynamic>> _services = [];
@@ -284,6 +290,7 @@ class _PackageFormState extends State<_PackageForm> {
   final _desc = TextEditingController();
   final _minGuests = TextEditingController();
   final _maxGuests = TextEditingController();
+  final _theme = TextEditingController();
   String? _concept;
   final Set<String> _selected = {};
   bool _saving = false;
@@ -300,6 +307,8 @@ class _PackageFormState extends State<_PackageForm> {
       _desc.text = existing['description']?.toString() ?? '';
       _minGuests.text = existing['minGuests']?.toString() ?? '';
       _maxGuests.text = existing['maxGuests']?.toString() ?? '';
+      final tags = existing['tags'];
+      _theme.text = tags is List ? tags.join(', ') : '';
       final concept = existing['concept']?.toString();
       _concept = widget.concepts.contains(concept) ? concept : null;
       for (final item in (existing['packageItems'] as List? ?? [])) {
@@ -318,6 +327,7 @@ class _PackageFormState extends State<_PackageForm> {
     _desc.dispose();
     _minGuests.dispose();
     _maxGuests.dispose();
+    _theme.dispose();
     super.dispose();
   }
 
@@ -342,6 +352,12 @@ class _PackageFormState extends State<_PackageForm> {
         'minGuests': int.parse(_minGuests.text.trim()),
       if (int.tryParse(_maxGuests.text.trim()) != null)
         'maxGuests': int.parse(_maxGuests.text.trim()),
+      'tags': _theme.text
+          .split(',')
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .take(10)
+          .toList(),
       'serviceItemIds': _selected.toList(),
     };
 
@@ -403,6 +419,13 @@ class _PackageFormState extends State<_PackageForm> {
                   )
                   .toList(),
               onChanged: (value) => setState(() => _concept = value),
+            ),
+            TextField(
+              controller: _theme,
+              decoration: const InputDecoration(
+                labelText: 'Tema (pisahkan dengan koma)',
+                hintText: 'rustic, garden, modern',
+              ),
             ),
             Row(
               children: [

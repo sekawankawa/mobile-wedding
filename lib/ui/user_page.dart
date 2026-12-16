@@ -8,6 +8,8 @@ import '../services/session.dart' as app_session;
 import '../services/wedding_feature_service.dart';
 import 'bottom_navigation.dart';
 import 'login_page.dart';
+import 'form/my_bookings_page.dart';
+import 'notifikasi/notifications_page.dart';
 
 class UserPage extends StatefulWidget {
   const UserPage({
@@ -848,6 +850,32 @@ class _UserPageState extends State<UserPage> {
                           });
                         }
                       },
+                    ),
+                    ListTile(
+                      leading: const Icon(
+                        Icons.receipt_long_outlined,
+                        color: _rose,
+                      ),
+                      title: const Text('Booking Saya'),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const MyBookingsPage(),
+                        ),
+                      ),
+                    ),
+                    ListTile(
+                      leading: const Icon(
+                        Icons.notifications_none,
+                        color: _rose,
+                      ),
+                      title: const Text('Notifikasi'),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const NotificationsPage(),
+                        ),
+                      ),
                     ),
                   ],
                 ),

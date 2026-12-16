@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 // import 'package:smart_wedding_planning_system/ui/form/pembayaran_booking_page.dart';
+import 'package:intl/intl.dart';
+import 'package:smart_wedding_planning_system/ui/form/booking_detail_page.dart';
 
+import '../../models/json.dart';
+import '../../services/api_client.dart';
+import '../../services/deal_service.dart';
 import '../bottom_navigation.dart';
 
 class ReviewBookingPage extends StatelessWidget {
@@ -139,14 +144,61 @@ class ReviewBookingPage extends StatelessWidget {
     );
   }
 
-  void _submitBooking(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Booking belum dikirim. Integrasi kesepakatan vendor dengan backend masih diperlukan.',
-        ),
-      ),
+  DateTime? _parseTanggal(String text) {
+    try {
+      return DateFormat('d MMMM yyyy', 'id_ID').parse(text);
+    } catch (_) {}
+    try {
+      return DateFormat('dd/MM/yyyy').parse(text);
+    } catch (_) {}
+    return DateTime.tryParse(text);
+  }
+
+  Future<void> _submitBooking(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final nav = Navigator.of(context);
+    void say(String m) => messenger.showSnackBar(SnackBar(content: Text(m)));
+
+    final date = _parseTanggal(selectedDate);
+    final guests = int.tryParse(jumlahTamu.replaceAll(RegExp(r'[^0-9]'), ''));
+    if (packageId == null) {
+      return say('Paket tidak valid. Pilih dari halaman pencarian.');
+    }
+    if (date == null) return say('Tanggal acara tidak valid.');
+    if (guests == null || guests < 1) return say('Jumlah tamu tidak valid.');
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
     );
+    try {
+      final deal = await DealService.create({
+        'packageId': packageId,
+        'eventDate': isoDate(date),
+        'groomName': namaPria,
+        'brideName': namaWanita,
+        'whatsapp': whatsapp,
+        if (email.isNotEmpty && email != '-') 'contactEmail': email,
+        'guestCount': guests,
+        'province': provinsi,
+        'city': kota,
+        'district': kecamatan,
+        'addressLine': alamat,
+        if (detailAlamat.isNotEmpty) 'addressDetail': detailAlamat,
+        if (catatan.isNotEmpty) 'notes': catatan,
+      });
+      nav.pop(); // tutup loading
+      nav.pushReplacement(
+        MaterialPageRoute(builder: (_) => BookingDetailPage(dealId: deal.id)),
+      );
+    } on ApiException catch (e) {
+      nav.pop();
+      say(e.message);
+    } catch (_) {
+      nav.pop();
+      say('Gagal mengirim booking. Coba lagi.');
+    }
   }
 
   @override

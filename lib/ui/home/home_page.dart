@@ -1,21 +1,22 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:smart_wedding_planning_system/ui/asisten/asisten_page.dart';
+
+import '../../helpers/session.dart';
 import '../../services/api_client.dart';
+import '../../services/auth_service.dart';
 import '../../services/session.dart' as app_session;
 import '../../services/wedding_feature_service.dart';
-import 'package:smart_wedding_planning_system/ui/asisten/asisten_page.dart';
 import '../bottom_navigation.dart';
-import '../../services/auth_service.dart';
-import '../../helpers/session.dart';
 import '../login_page.dart';
 import '../pencarian/pencarian_page.dart';
 import '../rencana_page.dart';
 import '../tabungan_pages.dart';
 import '../user_page.dart';
+import 'ai_home_section.dart';
 
-
-// Data tugas dan rekomendasi dimuat dari API backend.
+// Data tugas dimuat dari API backend.
 class _Task {
   final String title;
   final String date;
@@ -81,7 +82,6 @@ class _HomePageState extends State<HomePage> {
 
   DateTime? _weddingDate;
   String? _userName;
-  Map<String, dynamic>? _featuredRecommendation;
 
   // true = menu "Lainnya" terbuka (panel kaca menggantikan isi Home).
   bool _menuOpen = false;
@@ -108,8 +108,8 @@ class _HomePageState extends State<HomePage> {
       List<_Task> loadedTasks = [];
       if (planId != null) {
         final response = await ApiClient.get('/tasks?planId=$planId');
-        final rawTasks = response is Map<String, dynamic> &&
-                response['items'] is List
+        final rawTasks =
+            response is Map<String, dynamic> && response['items'] is List
             ? response['items'] as List<dynamic>
             : <dynamic>[];
         loadedTasks = rawTasks.whereType<Map<String, dynamic>>().map((item) {
@@ -123,39 +123,16 @@ class _HomePageState extends State<HomePage> {
             priority: priority == 'very_important'
                 ? 'Sangat Penting'
                 : priority == 'normal'
-                    ? 'Biasa'
-                    : 'Penting',
+                ? 'Biasa'
+                : 'Penting',
           )..done = item['isDone'] == true;
         }).toList();
-      }
-      Map<String, dynamic>? featured;
-      final queryParts = <String>['mode=package'];
-      if (planId != null) queryParts.add('planId=$planId');
-      final rawBudget = plan?['totalBudget'];
-      final budget = rawBudget is num
-          ? rawBudget
-          : num.tryParse(rawBudget?.toString() ?? '') ?? 0;
-      if (budget > 0) queryParts.add('maxPrice=${budget.toStringAsFixed(0)}');
-      try {
-        final recommendationResponse = await ApiClient.get(
-          '/recommendations?${queryParts.join('&')}',
-        );
-        final items = recommendationResponse is Map<String, dynamic> &&
-                recommendationResponse['data'] is List
-            ? recommendationResponse['data'] as List<dynamic>
-            : <dynamic>[];
-        if (items.isNotEmpty && items.first is Map<String, dynamic>) {
-          featured = items.first as Map<String, dynamic>;
-        }
-      } catch (_) {
-        // Rekomendasi tidak boleh menggagalkan pemuatan beranda.
       }
 
       if (!mounted) return;
       setState(() {
         _weddingDate = parsedDate;
         _userName = cachedName.isEmpty ? null : cachedName.split(' ').first;
-        _featuredRecommendation = featured;
         _tasks
           ..clear()
           ..addAll(loadedTasks);
@@ -197,42 +174,36 @@ class _HomePageState extends State<HomePage> {
     return 'Ayo mulai persiapannya, pelan-pelan saja!';
   }
 
-void _handleMenuTap(String menu) {
-  switch (menu) {
-    case 'Cari Layanan':
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => const PencarianPage(),
-        ),
-      );
-      break;
+  void _handleMenuTap(String menu) {
+    switch (menu) {
+      case 'Cari Layanan':
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => const PencarianPage()),
+        );
+        break;
 
-    case 'Tabungan':
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => const TabunganPage(),
-        ),
-      );
-      break;
+      case 'Tabungan':
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => const TabunganPage()),
+        );
+        break;
 
-    case 'Asisten':
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => const AsistenPage(),
-        ),
-      );
-      break;
+      case 'Asisten':
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => const AsistenPage()),
+        );
+        break;
 
-    case 'Status Booking':
-      _showMessage(
-        'Data booking belum terhubung ke backend. Status tidak ditampilkan dari data contoh.',
-      );
-      break;
+      case 'Status Booking':
+        _showMessage(
+          'Data booking belum terhubung ke backend. Status tidak ditampilkan dari data contoh.',
+        );
+        break;
+    }
   }
-}
 
   // Kotak kaca (blur + putih transparan) yang dipakai di banyak tempat.
   Widget _glass({
@@ -341,7 +312,9 @@ void _handleMenuTap(String menu) {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),
-          boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 8)],
+          boxShadow: const [
+            BoxShadow(color: Color(0x22000000), blurRadius: 8),
+          ],
         ),
         child: const Row(
           mainAxisSize: MainAxisSize.min,
@@ -605,19 +578,19 @@ void _handleMenuTap(String menu) {
     );
   }
 
-Widget _buildQuickFeatures() {
-  return Row(
-    children: [
-      _quickItem(Icons.search, 'Cari Layanan'),
-      const SizedBox(width: 10),
-      _quickItem(Icons.monetization_on_outlined, 'Tabungan'),
-      const SizedBox(width: 10),
-      _quickItem(Icons.headset_mic_outlined, 'Asisten'),
-      const SizedBox(width: 10),
-      _quickItem(Icons.event_note_outlined, 'Status Booking'),
-    ],
-  );
-}
+  Widget _buildQuickFeatures() {
+    return Row(
+      children: [
+        _quickItem(Icons.search, 'Cari Layanan'),
+        const SizedBox(width: 10),
+        _quickItem(Icons.monetization_on_outlined, 'Tabungan'),
+        const SizedBox(width: 10),
+        _quickItem(Icons.headset_mic_outlined, 'Asisten'),
+        const SizedBox(width: 10),
+        _quickItem(Icons.event_note_outlined, 'Status Booking'),
+      ],
+    );
+  }
 
   // ---------------------------------------------------------------
   // Tugas Mendatang
@@ -730,132 +703,6 @@ Widget _buildQuickFeatures() {
           for (final task in _tasks) _buildTaskRow(task),
           const SizedBox(height: 6),
         ],
-      ),
-    );
-  }
-
-  // ---------------------------------------------------------------
-  // Rekomendasi
-  // ---------------------------------------------------------------
-  Widget _chip(String text) {
-    return Container(
-      margin: const EdgeInsets.only(right: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF8E3E0),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Text(text, style: const TextStyle(fontSize: 8, color: _rose)),
-    );
-  }
-
-  Widget _buildRecommendation() {
-    final recommendation = _featuredRecommendation;
-    final vendor = recommendation?['vendor'] is Map<String, dynamic>
-        ? recommendation!['vendor'] as Map<String, dynamic>
-        : <String, dynamic>{};
-    final vendorName = (vendor['storeName'] ?? 'Belum ada rekomendasi').toString();
-    final city = (vendor['city'] ?? '-').toString();
-    final concept = (recommendation?['concept'] ?? 'Paket pernikahan').toString();
-    final rawRating = vendor['ratingAvg'];
-    final rating = rawRating == null ? '-' : rawRating.toString();
-    final reviewCount = (vendor['reviewCount'] ?? 0).toString();
-    final rawImage = vendor['logoUrl'] ?? recommendation?['imageUrl'];
-    final imageUrl = rawImage == null
-        ? ''
-        : rawImage.toString().startsWith('http')
-            ? rawImage.toString()
-            : '${ApiClient.baseUrl.replaceFirst('/api/v1', '')}${rawImage.toString()}';
-
-    return GestureDetector(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (context) => const PencarianPage()),
-        );
-      },
-      child: Container(
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 120,
-              height: 85,
-              child: imageUrl.isEmpty
-                  ? Container(
-                      color: const Color(0xFFF3D6D0),
-                      child: const Icon(Icons.image_outlined, color: _rose),
-                    )
-                  : Image.network(
-                      imageUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) => Container(
-                        color: const Color(0xFFF3D6D0),
-                        child: const Icon(Icons.image_outlined, color: _rose),
-                      ),
-                    ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            vendorName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontFamily: _serif,
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              color: _textDark,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Row(
-                            children: [
-                              const Icon(Icons.star, size: 13, color: Colors.amber),
-                              const SizedBox(width: 4),
-                              Text(
-                                recommendation == null
-                                    ? 'Belum tersedia'
-                                    : '$rating ($reviewCount ulasan)',
-                                style: const TextStyle(fontSize: 10, color: _hint),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Row(children: [_chip(concept), _chip(city)]),
-                        ],
-                      ),
-                    ),
-                    Container(
-                      width: 26,
-                      height: 26,
-                      decoration: const BoxDecoration(
-                        color: _rose,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.chevron_right,
-                        color: Colors.white,
-                        size: 18,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -998,7 +845,7 @@ Widget _buildQuickFeatures() {
           const SizedBox(height: 18),
           _sectionHeader('Rekomendasi'),
           const SizedBox(height: 10),
-          _buildRecommendation(),
+          const AiHomeSection(),
         ],
       ),
     );

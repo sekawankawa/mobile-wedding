@@ -1,18 +1,17 @@
-
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+
 import '../../services/api_client.dart';
+import '../../services/chat_socket.dart';
 import '../../services/session.dart' as app_session;
 
 class DetailChatPage extends StatefulWidget {
   // ID percakapan dikirim dari halaman Chat.
   final String? conversationId;
 
-  const DetailChatPage({
-    super.key,
-    this.conversationId,
-  });
+  const DetailChatPage({super.key, this.conversationId});
 
   @override
   State<DetailChatPage> createState() => _DetailChatPageState();
@@ -44,25 +43,66 @@ class _DetailChatPageState extends State<DetailChatPage> {
   bool _isSending = false;
   String? _errorMessage;
 
-  final TextEditingController _messageController =
-      TextEditingController();
-
+  final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+  final ChatSocket _socket = ChatSocket();
+  String? _myId;
+  bool _isTyping = false;
+  Timer? _typingTimer;
+  DateTime _lastTypingSent = DateTime.fromMillisecondsSinceEpoch(0);
 
   @override
   void initState() {
     super.initState();
-
-    if (widget.conversationId != null &&
-        widget.conversationId!.isNotEmpty) {
-      _fetchChatDetail();
+    if (widget.conversationId != null && widget.conversationId!.isNotEmpty) {
+      _fetchChatDetail().then((_) => _connectSocket());
     } else {
       _errorMessage = 'ID percakapan belum tersedia.';
     }
   }
 
+  Future<void> _connectSocket() async {
+    final id = widget.conversationId!;
+    await _socket.connect(
+      onMessage: (raw) {
+        if (!mounted || '${raw['conversationId']}' != id) return;
+        final msg = _mapMessage(raw);
+        // pesan milikku juga dikirim balik oleh server → hindari dobel
+        if (_messages.any((m) => m['id'] == msg['id'])) return;
+        setState(() => _messages = [..._messages, msg]);
+        _scrollToBottom();
+        if (msg['isMe'] != true) _socket.markRead(id);
+      },
+      onRead: (_) {}, // opsional: tampilkan centang dibaca
+      onPresence: (userId, online) {
+        if (!mounted || userId == _myId) return;
+        setState(() => isVendorOnline = online);
+      },
+      onTyping: (userId) {
+        if (!mounted || userId == _myId) return;
+        setState(() => _isTyping = true);
+        _typingTimer?.cancel();
+        _typingTimer = Timer(const Duration(seconds: 3), () {
+          if (mounted) setState(() => _isTyping = false);
+        });
+      },
+      onReconnect: () {
+        // ambil pesan yang terlewat saat koneksi putus
+        _socket.join(id);
+        _fetchChatDetail();
+      },
+    );
+    final online = await _socket.join(id);
+    if (!mounted) return;
+    setState(() => isVendorOnline = online.any((u) => u != _myId));
+  }
+
   @override
   void dispose() {
+    _typingTimer?.cancel();
+    final id = widget.conversationId;
+    if (id != null) _socket.leave(id);
+    _socket.dispose();
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -70,37 +110,6 @@ class _DetailChatPageState extends State<DetailChatPage> {
 
   // ============================================================
   // GET DETAIL CHAT DARI BACKEND
-  //
-  // CONTOH FORMAT RESPONSE YANG DIHARAPKAN:
-  //
-  // {
-  //   "data": {
-  //     "vendor": {
-  //       "name": "...",
-  //       "category": "...",
-  //       "location": "...",
-  //       "initial": "...",
-  //       "isOnline": true
-  //     },
-  //     "package": {
-  //       "name": "...",
-  //       "description": "...",
-  //       "price": "...",
-  //       "image": "..."
-  //     },
-  //     "messages": [
-  //       {
-  //         "id": 1,
-  //         "message": "...",
-  //         "time": "...",
-  //         "isMe": false
-  //       }
-  //     ]
-  //   }
-  // }
-  //
-  // TODO BACKEND:
-  // Sesuaikan struktur response dengan API milikmu.
   // ============================================================
 
   Future<void> _fetchChatDetail() async {
@@ -113,10 +122,12 @@ class _DetailChatPageState extends State<DetailChatPage> {
     try {
       final id = widget.conversationId!;
       final detail = await ApiClient.get('/chat/conversations/$id');
-      final messagesResponse =
-          await ApiClient.get('/chat/conversations/$id/messages');
+      final messagesResponse = await ApiClient.get(
+        '/chat/conversations/$id/messages',
+      );
       final profile = await app_session.Session.getUserProfile();
-      final currentUserId = profile['id'];
+      final currentUserId = profile['id']?.toString();
+      _myId = currentUserId;
 
       if (detail is! Map<String, dynamic>) {
         throw ApiException('Format detail percakapan tidak sesuai.', 500);
@@ -127,33 +138,32 @@ class _DetailChatPageState extends State<DetailChatPage> {
       final package = detail['package'] is Map<String, dynamic>
           ? detail['package'] as Map<String, dynamic>
           : <String, dynamic>{};
-      final rawMessages =
-          messagesResponse is List ? messagesResponse : <dynamic>[];
-      final mappedMessages = rawMessages
-          .whereType<Map<String, dynamic>>()
-          .map((item) {
-        final createdAt = DateTime.tryParse(
-          (item['createdAt'] ?? '').toString(),
-        )?.toLocal();
-        final attachment = item['attachmentUrl']?.toString();
-        return <String, dynamic>{
-          'id': item['id']?.toString(),
-          'message': (item['content'] ?? attachment ?? '').toString(),
-          'time': createdAt == null
-              ? ''
-              : '${createdAt.hour.toString().padLeft(2, '0')}.'
-                  '${createdAt.minute.toString().padLeft(2, '0')}',
-          'isMe': item['senderId']?.toString() == currentUserId,
-          'type': item['type']?.toString() ?? 'text',
-          'createdAt': createdAt,
-        };
-      }).toList()
-        ..sort((a, b) {
-          final aDate = a['createdAt'] as DateTime?;
-          final bDate = b['createdAt'] as DateTime?;
-          if (aDate == null || bDate == null) return 0;
-          return aDate.compareTo(bDate);
-        });
+      final rawMessages = messagesResponse is List
+          ? messagesResponse
+          : <dynamic>[];
+      final mappedMessages =
+          rawMessages.whereType<Map<String, dynamic>>().map((item) {
+            final createdAt = DateTime.tryParse(
+              (item['createdAt'] ?? '').toString(),
+            )?.toLocal();
+            final attachment = item['attachmentUrl']?.toString();
+            return <String, dynamic>{
+              'id': item['id']?.toString(),
+              'message': (item['content'] ?? attachment ?? '').toString(),
+              'time': createdAt == null
+                  ? ''
+                  : '${createdAt.hour.toString().padLeft(2, '0')}.'
+                        '${createdAt.minute.toString().padLeft(2, '0')}',
+              'isMe': item['senderId']?.toString() == currentUserId,
+              'type': item['type']?.toString() ?? 'text',
+              'createdAt': createdAt,
+            };
+          }).toList()..sort((a, b) {
+            final aDate = a['createdAt'] as DateTime?;
+            final bDate = b['createdAt'] as DateTime?;
+            if (aDate == null || bDate == null) return 0;
+            return aDate.compareTo(bDate);
+          });
 
       if (!mounted) return;
       setState(() {
@@ -187,15 +197,7 @@ class _DetailChatPageState extends State<DetailChatPage> {
   }
 
   // ============================================================
-  // POST KIRIM PESAN KE BACKEND
-  //
-  // CONTOH REQUEST BODY:
-  // {
-  //   "message": "Isi pesan"
-  // }
-  //
-  // TODO BACKEND:
-  // Sesuaikan endpoint dan field request dengan API milikmu.
+  // POST KIRIM PESAN KE BACKEND / SOCKET
   // ============================================================
 
   Future<void> _sendMessage() async {
@@ -209,20 +211,20 @@ class _DetailChatPageState extends State<DetailChatPage> {
 
     setState(() => _isSending = true);
     try {
-      await ApiClient.post(
-        '/chat/messages',
-        body: {
-          'conversationId': id,
-          'type': 'text',
-          'content': message,
-        },
-      );
+      final body = {'conversationId': id, 'type': 'text', 'content': message};
+      final sent = await _socket.send(body);
+      if (!sent) {
+        // socket belum tersambung → REST; server tetap menyiarkan lewat gateway
+        await ApiClient.post('/chat/messages', body: body);
+        await _fetchChatDetail();
+      }
       _messageController.clear();
-      await _fetchChatDetail();
     } on ApiException catch (e) {
       if (mounted) _showMessage(e.message);
     } catch (_) {
-      if (mounted) _showMessage('Gagal mengirim pesan. Periksa koneksi backend.');
+      if (mounted) {
+        _showMessage('Gagal mengirim pesan. Periksa koneksi backend.');
+      }
     } finally {
       if (mounted) setState(() => _isSending = false);
     }
@@ -261,6 +263,23 @@ class _DetailChatPageState extends State<DetailChatPage> {
     });
   }
 
+  Map<String, dynamic> _mapMessage(Map<String, dynamic> item) {
+    final createdAt = DateTime.tryParse('${item['createdAt'] ?? ''}')
+        ?.toLocal();
+    final attachment = item['attachmentUrl']?.toString();
+    return <String, dynamic>{
+      'id': item['id']?.toString(),
+      'message': (item['content'] ?? attachment ?? '').toString(),
+      'time': createdAt == null
+          ? ''
+          : '${createdAt.hour.toString().padLeft(2, '0')}.'
+                '${createdAt.minute.toString().padLeft(2, '0')}',
+      'isMe': item['senderId']?.toString() == _myId,
+      'type': item['type']?.toString() ?? 'text',
+      'createdAt': createdAt,
+    };
+  }
+
   // ============================================================
   // GLASS CONTAINER
   // ============================================================
@@ -279,9 +298,7 @@ class _DetailChatPageState extends State<DetailChatPage> {
           decoration: BoxDecoration(
             color: Colors.white.withOpacity(0.85),
             borderRadius: BorderRadius.circular(radius),
-            border: Border.all(
-              color: Colors.white.withOpacity(0.8),
-            ),
+            border: Border.all(color: Colors.white.withOpacity(0.8)),
           ),
           child: child,
         ),
@@ -317,15 +334,11 @@ class _DetailChatPageState extends State<DetailChatPage> {
                 if (_isLoading)
                   const Expanded(
                     child: Center(
-                      child: CircularProgressIndicator(
-                        color: _rose,
-                      ),
+                      child: CircularProgressIndicator(color: _rose),
                     ),
                   )
                 else if (_errorMessage != null)
-                  Expanded(
-                    child: _buildErrorState(),
-                  )
+                  Expanded(child: _buildErrorState())
                 else ...[
                   _buildVendorInfo(),
                   _buildPackageCard(),
@@ -333,17 +346,12 @@ class _DetailChatPageState extends State<DetailChatPage> {
 
                   const Text(
                     'Hari ini',
-                    style: TextStyle(
-                      fontSize: 9,
-                      color: _hint,
-                    ),
+                    style: TextStyle(fontSize: 9, color: _hint),
                   ),
 
                   const SizedBox(height: 8),
 
-                  Expanded(
-                    child: _buildMessages(),
-                  ),
+                  Expanded(child: _buildMessages()),
                 ],
 
                 _buildMessageInput(),
@@ -354,10 +362,7 @@ class _DetailChatPageState extends State<DetailChatPage> {
                   vendorName == null
                       ? 'Percakapan Anda dengan penyedia.'
                       : 'Percakapan Anda dengan ${vendorName!}.',
-                  style: const TextStyle(
-                    fontSize: 8,
-                    color: _hint,
-                  ),
+                  style: const TextStyle(fontSize: 8, color: _hint),
                 ),
 
                 const SizedBox(height: 12),
@@ -380,36 +385,23 @@ class _DetailChatPageState extends State<DetailChatPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
-              Icons.cloud_off_outlined,
-              color: _rose,
-              size: 35,
-            ),
+            const Icon(Icons.cloud_off_outlined, color: _rose, size: 35),
             const SizedBox(height: 10),
             const Text(
               'Data percakapan belum tersedia.',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 12,
-                color: _dark,
-              ),
+              style: TextStyle(fontSize: 12, color: _dark),
             ),
             const SizedBox(height: 8),
             Text(
               _errorMessage ?? '',
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 9,
-                color: _hint,
-              ),
+              style: const TextStyle(fontSize: 9, color: _hint),
             ),
             const SizedBox(height: 10),
             TextButton(
               onPressed: _fetchChatDetail,
-              child: const Text(
-                'Coba Lagi',
-                style: TextStyle(color: _rose),
-              ),
+              child: const Text('Coba Lagi', style: TextStyle(color: _rose)),
             ),
           ],
         ),
@@ -445,10 +437,7 @@ class _DetailChatPageState extends State<DetailChatPage> {
 
           Row(
             children: [
-              _headerCircle(
-                Icons.notifications_none,
-                showDot: true,
-              ),
+              _headerCircle(Icons.notifications_none, showDot: true),
               const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.all(4),
@@ -461,17 +450,9 @@ class _DetailChatPageState extends State<DetailChatPage> {
                     CircleAvatar(
                       radius: 12,
                       backgroundColor: Color(0xFFF0D8D3),
-                      child: Icon(
-                        Icons.person,
-                        size: 15,
-                        color: _rose,
-                      ),
+                      child: Icon(Icons.person, size: 15, color: _rose),
                     ),
-                    Icon(
-                      Icons.keyboard_arrow_down,
-                      size: 18,
-                      color: _dark,
-                    ),
+                    Icon(Icons.keyboard_arrow_down, size: 18, color: _dark),
                   ],
                 ),
               ),
@@ -482,22 +463,14 @@ class _DetailChatPageState extends State<DetailChatPage> {
     );
   }
 
-  Widget _headerCircle(
-    IconData icon, {
-    bool showDot = false,
-  }) {
+  Widget _headerCircle(IconData icon, {bool showDot = false}) {
     return Container(
       width: 31,
       height: 31,
       decoration: BoxDecoration(
         color: Colors.white,
         shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: _rose.withOpacity(0.12),
-            blurRadius: 8,
-          ),
-        ],
+        boxShadow: [BoxShadow(color: _rose.withOpacity(0.12), blurRadius: 8)],
       ),
       child: Stack(
         alignment: Alignment.center,
@@ -532,11 +505,7 @@ class _DetailChatPageState extends State<DetailChatPage> {
         children: [
           GestureDetector(
             onTap: () => Navigator.pop(context),
-            child: const Icon(
-              Icons.arrow_back,
-              color: _rose,
-              size: 22,
-            ),
+            child: const Icon(Icons.arrow_back, color: _rose, size: 22),
           ),
           const SizedBox(width: 14),
           const Column(
@@ -552,10 +521,7 @@ class _DetailChatPageState extends State<DetailChatPage> {
               ),
               Text(
                 'Diskusikan paket untuk hari bahagiamu.',
-                style: TextStyle(
-                  fontSize: 9,
-                  color: _hint,
-                ),
+                style: TextStyle(fontSize: 9, color: _hint),
               ),
             ],
           ),
@@ -611,10 +577,7 @@ class _DetailChatPageState extends State<DetailChatPage> {
                         '${_display(vendorCategory)} · '
                         '${_display(vendorLocation)}',
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 9,
-                          color: _hint,
-                        ),
+                        style: const TextStyle(fontSize: 9, color: _hint),
                       ),
                     ),
                     const SizedBox(width: 5),
@@ -625,10 +588,12 @@ class _DetailChatPageState extends State<DetailChatPage> {
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      online ? 'Online' : 'Offline',
+                      _isTyping
+                          ? 'sedang mengetik…'
+                          : (isVendorOnline == true ? 'Online' : 'Offline'),
                       style: TextStyle(
                         fontSize: 9,
-                        color: online ? Colors.green : _hint,
+                        color: (_isTyping || online) ? Colors.green : _hint,
                       ),
                     ),
                   ],
@@ -637,11 +602,7 @@ class _DetailChatPageState extends State<DetailChatPage> {
             ),
           ),
 
-          const Icon(
-            Icons.more_vert,
-            color: _rose,
-            size: 20,
-          ),
+          const Icon(Icons.more_vert, color: _rose, size: 20),
         ],
       ),
     );
@@ -664,10 +625,7 @@ class _DetailChatPageState extends State<DetailChatPage> {
         children: [
           const Text(
             'Informasi paket',
-            style: TextStyle(
-              fontSize: 8,
-              color: _hint,
-            ),
+            style: TextStyle(fontSize: 8, color: _hint),
           ),
 
           const SizedBox(height: 5),
@@ -696,28 +654,18 @@ class _DetailChatPageState extends State<DetailChatPage> {
                     const SizedBox(height: 3),
                     Text(
                       _display(packageDescription),
-                      style: const TextStyle(
-                        fontSize: 8,
-                        color: _hint,
-                      ),
+                      style: const TextStyle(fontSize: 8, color: _hint),
                     ),
                     const SizedBox(height: 3),
                     Text(
                       _display(packagePrice),
-                      style: const TextStyle(
-                        fontSize: 8,
-                        color: _rose,
-                      ),
+                      style: const TextStyle(fontSize: 8, color: _rose),
                     ),
                   ],
                 ),
               ),
 
-              const Icon(
-                Icons.chevron_right,
-                color: _rose,
-                size: 19,
-              ),
+              const Icon(Icons.chevron_right, color: _rose, size: 19),
             ],
           ),
         ],
@@ -726,8 +674,7 @@ class _DetailChatPageState extends State<DetailChatPage> {
   }
 
   Widget _buildPackageImage() {
-    if (packageImage != null &&
-        packageImage!.trim().isNotEmpty) {
+    if (packageImage != null && packageImage!.trim().isNotEmpty) {
       return Image.network(
         packageImage!,
         width: 52,
@@ -745,26 +692,18 @@ class _DetailChatPageState extends State<DetailChatPage> {
       width: 52,
       height: 52,
       color: const Color(0xFFF0D8D3),
-      child: const Icon(
-        Icons.image_outlined,
-        color: _rose,
-      ),
+      child: const Icon(Icons.image_outlined, color: _rose),
     );
   }
 
-  
   // PESAN DARI DATABASE
-  
 
   Widget _buildMessages() {
     if (_messages.isEmpty) {
       return const Center(
         child: Text(
           'Belum ada pesan.',
-          style: TextStyle(
-            fontSize: 10,
-            color: _hint,
-          ),
+          style: TextStyle(fontSize: 10, color: _hint),
         ),
       );
     }
@@ -784,9 +723,7 @@ class _DetailChatPageState extends State<DetailChatPage> {
         final time = item['time']?.toString() ?? '';
 
         return Align(
-          alignment: isMe
-              ? Alignment.centerRight
-              : Alignment.centerLeft,
+          alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
           child: Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: Column(
@@ -796,8 +733,7 @@ class _DetailChatPageState extends State<DetailChatPage> {
               children: [
                 Container(
                   constraints: BoxConstraints(
-                    maxWidth:
-                        MediaQuery.of(context).size.width * 0.76,
+                    maxWidth: MediaQuery.of(context).size.width * 0.76,
                   ),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
@@ -810,10 +746,8 @@ class _DetailChatPageState extends State<DetailChatPage> {
                     borderRadius: BorderRadius.only(
                       topLeft: const Radius.circular(11),
                       topRight: const Radius.circular(11),
-                      bottomLeft:
-                          Radius.circular(isMe ? 11 : 3),
-                      bottomRight:
-                          Radius.circular(isMe ? 3 : 11),
+                      bottomLeft: Radius.circular(isMe ? 11 : 3),
+                      bottomRight: Radius.circular(isMe ? 3 : 11),
                     ),
                   ),
                   child: Text(
@@ -833,18 +767,11 @@ class _DetailChatPageState extends State<DetailChatPage> {
                   children: [
                     Text(
                       time,
-                      style: const TextStyle(
-                        fontSize: 7,
-                        color: _hint,
-                      ),
+                      style: const TextStyle(fontSize: 7, color: _hint),
                     ),
                     if (isMe) ...[
                       const SizedBox(width: 4),
-                      const Icon(
-                        Icons.done_all,
-                        size: 11,
-                        color: _rose,
-                      ),
+                      const Icon(Icons.done_all, size: 11, color: _rose),
                     ],
                   ],
                 ),
@@ -863,27 +790,15 @@ class _DetailChatPageState extends State<DetailChatPage> {
   Widget _buildMessageInput() {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 18),
-      padding: const EdgeInsets.symmetric(
-        horizontal: 11,
-        vertical: 5,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(30),
-        boxShadow: [
-          BoxShadow(
-            color: _rose.withOpacity(0.10),
-            blurRadius: 10,
-          ),
-        ],
+        boxShadow: [BoxShadow(color: _rose.withOpacity(0.10), blurRadius: 10)],
       ),
       child: Row(
         children: [
-          const Icon(
-            Icons.attach_file,
-            color: _rose,
-            size: 19,
-          ),
+          const Icon(Icons.attach_file, color: _rose, size: 19),
 
           const SizedBox(width: 8),
 
@@ -893,20 +808,22 @@ class _DetailChatPageState extends State<DetailChatPage> {
               minLines: 1,
               maxLines: 3,
               textInputAction: TextInputAction.send,
+              onChanged: (_) {
+                final now = DateTime.now();
+                if (now.difference(_lastTypingSent).inSeconds >= 2 &&
+                    widget.conversationId != null) {
+                  _lastTypingSent = now;
+                  _socket.typing(widget.conversationId!);
+                }
+              },
               onSubmitted: (_) => _sendMessage(),
               decoration: const InputDecoration(
                 hintText: 'Tulis pesan ke penyedia...',
-                hintStyle: TextStyle(
-                  fontSize: 10,
-                  color: _hint,
-                ),
+                hintStyle: TextStyle(fontSize: 10, color: _hint),
                 border: InputBorder.none,
                 isDense: true,
               ),
-              style: const TextStyle(
-                fontSize: 11,
-                color: _dark,
-              ),
+              style: const TextStyle(fontSize: 11, color: _dark),
             ),
           ),
 
@@ -929,11 +846,7 @@ class _DetailChatPageState extends State<DetailChatPage> {
                         strokeWidth: 2,
                       ),
                     )
-                  : const Icon(
-                      Icons.send,
-                      color: Colors.white,
-                      size: 17,
-                    ),
+                  : const Icon(Icons.send, color: Colors.white, size: 17),
             ),
           ),
         ],
