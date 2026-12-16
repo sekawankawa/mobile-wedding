@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../services/api_client.dart';
+import '../../services/plan_service.dart';
 import '../bottom_navigation.dart';
 import 'detail_layanan_page.dart';
 import 'package_recommendation_service.dart';
@@ -100,8 +101,9 @@ class _PencarianPageState extends State<PencarianPage> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _budgetController = TextEditingController();
   final TextEditingController _guestController = TextEditingController();
+  final TextEditingController _notesController = TextEditingController();
   final PackageRecommendationService _recommendationService =
-      const PackageRecommendationService(useDummyData: true);
+      const PackageRecommendationService();
 
   String? _selectedTheme;
   String? _selectedVenue;
@@ -110,7 +112,6 @@ class _PencarianPageState extends State<PencarianPage> {
   final bool _hasNotification = true;
   bool _isLoadingPackages = false;
   bool _hasSearched = false;
-  bool _isDummyPreview = true;
 
   List<WeddingPackage> _packages = [];
 
@@ -122,6 +123,34 @@ class _PencarianPageState extends State<PencarianPage> {
   int get _guestCount {
     final value = _guestController.text.replaceAll(RegExp(r'[^0-9]'), '');
     return int.tryParse(value) ?? 0;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _prefillFromPlan();
+  }
+
+  Future<void> _prefillFromPlan() async {
+    try {
+      final p = await PlanService.current();
+      if (p == null || !mounted) return;
+      final budget = num.tryParse('${p['totalBudget']}') ?? 0;
+      final guests = int.tryParse('${p['guestCount']}') ?? 0;
+      setState(() {
+        if (budget > 0) {
+          _budgetController.text = _RupiahInputFormatter._formatDigitsWithDots(
+            budget.round().toString(),
+          );
+        }
+        if (guests > 0) _guestController.text = '$guests';
+        final v = p['venueType']?.toString();
+        if (_venues.contains(v)) _selectedVenue = v;
+        final t = p['dreamTheme']?.toString();
+        if (_themes.contains(t)) _selectedTheme = t;
+        _notesController.text = p['dreamNotes']?.toString() ?? '';
+      });
+    } catch (_) {}
   }
 
   Future<void> _onSearchPressed() async {
@@ -145,6 +174,7 @@ class _PencarianPageState extends State<PencarianPage> {
         theme: _selectedTheme!,
         guestCount: _guestCount,
         venue: _selectedVenue!,
+        notes: _notesController.text.trim(),
       );
       final result = await _recommendationService.searchRecommendations(
         criteria,
@@ -152,8 +182,7 @@ class _PencarianPageState extends State<PencarianPage> {
 
       if (!mounted) return;
       setState(() {
-        _packages = result.packages;
-        _isDummyPreview = result.isDummyPreview;
+        _packages = result;
         _hasSearched = true;
       });
     } on ApiException catch (e) {
@@ -390,7 +419,7 @@ class _PencarianPageState extends State<PencarianPage> {
     );
   }
 
-  // Form pencarian layanan (4 kriteria + tombol Cari Rekomendasi Paket).
+  // Form pencarian layanan (4 kriteria + catatan opsional + tombol Cari Rekomendasi Paket).
   Widget _buildSearchForm() {
     return Container(
       width: double.infinity,
@@ -546,6 +575,22 @@ class _PencarianPageState extends State<PencarianPage> {
                 return null;
               },
             ),
+            const SizedBox(height: 12),
+            _fieldLabel('Catatan (opsional)'),
+            TextFormField(
+              controller: _notesController,
+              maxLines: 2,
+              maxLength: 1000,
+              style: const TextStyle(
+                color: _textDark,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
+              decoration: _inputDecoration(
+                hintText: 'Hal lain yang kamu impikan',
+                prefixIcon: Icons.edit_note_outlined,
+              ),
+            ),
             const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
@@ -638,6 +683,45 @@ class _PencarianPageState extends State<PencarianPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (package.matchScore > 0) ...[
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8E3E0),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.auto_awesome, size: 11, color: _rose),
+                        const SizedBox(width: 3),
+                        Text(
+                          package.aiLabel.isEmpty
+                              ? 'Recommendation by AI'
+                              : package.aiLabel,
+                          style: const TextStyle(fontSize: 9, color: _rose),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    '${package.matchScore}% cocok',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: _rose,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+            ],
             if (package.imageUrl.isNotEmpty) ...[
               ClipRRect(
                 borderRadius: BorderRadius.circular(12),
@@ -906,6 +990,7 @@ class _PencarianPageState extends State<PencarianPage> {
   void dispose() {
     _budgetController.dispose();
     _guestController.dispose();
+    _notesController.dispose();
     super.dispose();
   }
 
@@ -1001,23 +1086,6 @@ class _PencarianPageState extends State<PencarianPage> {
                                 ),
                               ),
                             ),
-                            if (_hasSearched && _isDummyPreview) ...[
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.85),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: const Text(
-                                  'Preview data lokal',
-                                  style: TextStyle(fontSize: 9, color: _hint),
-                                ),
-                              ),
-                            ],
                           ],
                         ),
                         const SizedBox(height: 10),

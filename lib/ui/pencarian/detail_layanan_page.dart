@@ -1,10 +1,12 @@
-
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:smart_wedding_planning_system/ui/form/form_booking_page.dart';
 
+import '../../services/api_client.dart';
+import '../../services/deal_service.dart';
 import '../bottom_navigation.dart';
+import '../home/detail_chat_page.dart';
 
 class DetailLayananPage extends StatefulWidget {
   final String? packageId;
@@ -54,18 +56,13 @@ class _DetailLayananPageState extends State<DetailLayananPage> {
   String? packageDescription = 'Venue hotel · katering · dekorasi dasar';
 
   String? packagePrice = 'Rp100.000.000';
-  String? priceNote =
-      'Harga dan ketersediaan dapat dikonfirmasi oleh vendor.';
+  String? priceNote = 'Harga dan ketersediaan dapat dikonfirmasi oleh vendor.';
 
   String? serviceImage = 'assets/images/royale_hall.png';
 
   // TODO BACKEND:
   // Ambil daftar fasilitas dari response API.
-  List<String> facilities = [
-    'Venue hotel',
-    'Katering',
-    'Dekorasi dasar',
-  ];
+  List<String> facilities = ['Venue hotel', 'Katering', 'Dekorasi dasar'];
 
   List<String> facilityDescriptions = [
     'Ruang resepsi nyaman untuk momen istimewamu.',
@@ -81,10 +78,8 @@ class _DetailLayananPageState extends State<DetailLayananPage> {
     packageName = widget.packageName ?? packageName;
     packageDescription = widget.description ?? packageDescription;
     if (widget.price != null) {
-      packagePrice = 'Rp${widget.price!.toString().replaceAllMapped(
-        RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
-        (match) => '${match[1]}.',
-      )}';
+      packagePrice =
+          'Rp${widget.price!.toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (match) => '${match[1]}.')}';
     }
     serviceImage = widget.imageUrl ?? serviceImage;
     if (widget.description != null && widget.description!.trim().isNotEmpty) {
@@ -103,11 +98,7 @@ class _DetailLayananPageState extends State<DetailLayananPage> {
   Widget _imageFallback() {
     return Container(
       color: const Color(0xFFF0D8D3),
-      child: const Icon(
-        Icons.image_outlined,
-        color: _rose,
-        size: 45,
-      ),
+      child: const Icon(Icons.image_outlined, color: _rose, size: 45),
     );
   }
 
@@ -126,6 +117,35 @@ class _DetailLayananPageState extends State<DetailLayananPage> {
         behavior: SnackBarBehavior.floating,
       ),
     );
+  }
+
+  // =====================================================
+  // CHAT VENDOR
+  // =====================================================
+
+  Future<void> _openChat() async {
+    final vendorId = widget.vendorId;
+    if (vendorId == null || vendorId.isEmpty) {
+      _showMessage('Vendor tidak valid.');
+      return;
+    }
+    try {
+      final planId = await DealService.planId();
+      final res = await ApiClient.post(
+        '/chat/conversations',
+        body: {'planId': planId, 'vendorId': vendorId},
+      );
+      final id = res is Map ? res['id']?.toString() : null;
+      if (id == null || !mounted) return;
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => DetailChatPage(conversationId: id)),
+      );
+    } on ApiException catch (e) {
+      if (mounted) _showMessage(e.message);
+    } catch (_) {
+      if (mounted) _showMessage('Gagal membuka chat.');
+    }
   }
 
   // =====================================================
@@ -162,11 +182,7 @@ class _DetailLayananPageState extends State<DetailLayananPage> {
           errorBuilder: (_, __, ___) {
             return const Text(
               'wedding+',
-              style: TextStyle(
-                fontFamily: _serif,
-                fontSize: 23,
-                color: _rose,
-              ),
+              style: TextStyle(fontFamily: _serif, fontSize: 23, color: _rose),
             );
           },
         ),
@@ -178,18 +194,12 @@ class _DetailLayananPageState extends State<DetailLayananPage> {
         ),
         const SizedBox(width: 7),
         Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 7,
-            vertical: 5,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(25),
             boxShadow: [
-              BoxShadow(
-                color: _brown.withOpacity(0.12),
-                blurRadius: 10,
-              ),
+              BoxShadow(color: _brown.withOpacity(0.12), blurRadius: 10),
             ],
           ),
           child: const Row(
@@ -197,18 +207,10 @@ class _DetailLayananPageState extends State<DetailLayananPage> {
               CircleAvatar(
                 radius: 11,
                 backgroundColor: _pink,
-                child: Icon(
-                  Icons.person,
-                  size: 15,
-                  color: Colors.white,
-                ),
+                child: Icon(Icons.person, size: 15, color: Colors.white),
               ),
               SizedBox(width: 5),
-              Icon(
-                Icons.keyboard_arrow_down,
-                size: 17,
-                color: _dark,
-              ),
+              Icon(Icons.keyboard_arrow_down, size: 17, color: _dark),
             ],
           ),
         ),
@@ -230,10 +232,7 @@ class _DetailLayananPageState extends State<DetailLayananPage> {
           color: Colors.white,
           shape: BoxShape.circle,
           boxShadow: [
-            BoxShadow(
-              color: _brown.withOpacity(0.12),
-              blurRadius: 10,
-            ),
+            BoxShadow(color: _brown.withOpacity(0.12), blurRadius: 10),
           ],
         ),
         child: Stack(
@@ -268,11 +267,7 @@ class _DetailLayananPageState extends State<DetailLayananPage> {
       children: [
         GestureDetector(
           onTap: () => Navigator.pop(context),
-          child: const Icon(
-            Icons.arrow_back,
-            color: _rose,
-            size: 22,
-          ),
+          child: const Icon(Icons.arrow_back, color: _rose, size: 22),
         ),
         const SizedBox(width: 13),
         const Column(
@@ -280,18 +275,11 @@ class _DetailLayananPageState extends State<DetailLayananPage> {
           children: [
             Text(
               'Detail Layanan',
-              style: TextStyle(
-                fontFamily: _serif,
-                fontSize: 22,
-                color: _dark,
-              ),
+              style: TextStyle(fontFamily: _serif, fontSize: 22, color: _dark),
             ),
             Text(
               'Pilihan istimewa untuk hari bahagiamu',
-              style: TextStyle(
-                fontSize: 9,
-                color: _hint,
-              ),
+              style: TextStyle(fontSize: 9, color: _hint),
             ),
           ],
         ),
@@ -344,10 +332,7 @@ class _DetailLayananPageState extends State<DetailLayananPage> {
                   ),
                   child: Text(
                     _display(serviceCategory),
-                    style: const TextStyle(
-                      fontSize: 8,
-                      color: _rose,
-                    ),
+                    style: const TextStyle(fontSize: 8, color: _rose),
                   ),
                 ),
               ),
@@ -377,45 +362,29 @@ class _DetailLayananPageState extends State<DetailLayananPage> {
                     ),
                     Text(
                       _display(location),
-                      style: const TextStyle(
-                        fontSize: 8,
-                        color: _hint,
-                      ),
+                      style: const TextStyle(fontSize: 8, color: _hint),
                     ),
                   ],
                 ),
                 const SizedBox(height: 3),
                 Row(
                   children: [
-                    const Icon(
-                      Icons.star,
-                      color: Color(0xFFE9B65B),
-                      size: 12,
-                    ),
+                    const Icon(Icons.star, color: Color(0xFFE9B65B), size: 12),
                     const SizedBox(width: 3),
                     Text(
                       '${_display(rating)} (${_display(reviewCount)})',
-                      style: const TextStyle(
-                        fontSize: 8,
-                        color: _hint,
-                      ),
+                      style: const TextStyle(fontSize: 8, color: _hint),
                     ),
                     const SizedBox(width: 5),
                     Text(
                       _display(capacity),
-                      style: const TextStyle(
-                        fontSize: 8,
-                        color: _hint,
-                      ),
+                      style: const TextStyle(fontSize: 8, color: _hint),
                     ),
                   ],
                 ),
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 7),
-                  child: Divider(
-                    height: 1,
-                    color: Color(0xFFF0DCD8),
-                  ),
+                  child: Divider(height: 1, color: Color(0xFFF0DCD8)),
                 ),
                 Text(
                   _display(packageName),
@@ -428,10 +397,7 @@ class _DetailLayananPageState extends State<DetailLayananPage> {
                 const SizedBox(height: 3),
                 Text(
                   _display(packageDescription),
-                  style: const TextStyle(
-                    fontSize: 8,
-                    color: _hint,
-                  ),
+                  style: const TextStyle(fontSize: 8, color: _hint),
                 ),
               ],
             ),
@@ -451,11 +417,7 @@ class _DetailLayananPageState extends State<DetailLayananPage> {
       children: [
         const Text(
           'Sudah termasuk dalam paket',
-          style: TextStyle(
-            fontFamily: _serif,
-            fontSize: 15,
-            color: _brown,
-          ),
+          style: TextStyle(fontFamily: _serif, fontSize: 15, color: _brown),
         ),
         const SizedBox(height: 7),
         Container(
@@ -468,17 +430,13 @@ class _DetailLayananPageState extends State<DetailLayananPage> {
           child: facilities.isEmpty
               ? const Text(
                   'Belum ada informasi fasilitas.',
-                  style: TextStyle(
-                    fontSize: 9,
-                    color: _hint,
-                  ),
+                  style: TextStyle(fontSize: 9, color: _hint),
                 )
               : Column(
                   children: List.generate(facilities.length, (index) {
-                    final description =
-                        index < facilityDescriptions.length
-                            ? facilityDescriptions[index]
-                            : '-';
+                    final description = index < facilityDescriptions.length
+                        ? facilityDescriptions[index]
+                        : '-';
 
                     return Padding(
                       padding: EdgeInsets.only(
@@ -544,10 +502,7 @@ class _DetailLayananPageState extends State<DetailLayananPage> {
       children: [
         const Text(
           'Anggaran contoh',
-          style: TextStyle(
-            fontSize: 8,
-            color: _hint,
-          ),
+          style: TextStyle(fontSize: 8, color: _hint),
         ),
         const SizedBox(height: 3),
         Row(
@@ -563,22 +518,13 @@ class _DetailLayananPageState extends State<DetailLayananPage> {
                 ),
               ),
             ),
-            const Text(
-              '/ paket',
-              style: TextStyle(
-                fontSize: 8,
-                color: _hint,
-              ),
-            ),
+            const Text('/ paket', style: TextStyle(fontSize: 8, color: _hint)),
           ],
         ),
         const SizedBox(height: 5),
         Text(
           _display(priceNote),
-          style: const TextStyle(
-            fontSize: 7,
-            color: _hint,
-          ),
+          style: const TextStyle(fontSize: 7, color: _hint),
         ),
       ],
     );
@@ -595,17 +541,9 @@ class _DetailLayananPageState extends State<DetailLayananPage> {
           child: SizedBox(
             height: 38,
             child: OutlinedButton.icon(
-              onPressed: () {
-                _showMessage('Fitur chat vendor menunggu koneksi backend.');
-              },
-              icon: const Icon(
-                Icons.chat_outlined,
-                size: 14,
-              ),
-              label: const Text(
-                'Chat Vendor',
-                style: TextStyle(fontSize: 9),
-              ),
+              onPressed: _openChat,
+              icon: const Icon(Icons.chat_outlined, size: 14),
+              label: const Text('Chat Vendor', style: TextStyle(fontSize: 9)),
               style: OutlinedButton.styleFrom(
                 foregroundColor: _rose,
                 side: const BorderSide(color: _rose),
@@ -634,15 +572,9 @@ class _DetailLayananPageState extends State<DetailLayananPage> {
               child: const Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    'Booking Sekarang',
-                    style: TextStyle(fontSize: 9),
-                  ),
+                  Text('Booking Sekarang', style: TextStyle(fontSize: 9)),
                   SizedBox(width: 5),
-                  Icon(
-                    Icons.chevron_right,
-                    size: 16,
-                  ),
+                  Icon(Icons.chevron_right, size: 16),
                 ],
               ),
             ),
@@ -664,19 +596,14 @@ class _DetailLayananPageState extends State<DetailLayananPage> {
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: BackdropFilter(
-        filter: ImageFilter.blur(
-          sigmaX: 10,
-          sigmaY: 10,
-        ),
+        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
         child: Container(
           width: double.infinity,
           padding: padding,
           decoration: BoxDecoration(
             color: const Color(0x99FFFFFF),
             borderRadius: BorderRadius.circular(radius),
-            border: Border.all(
-              color: const Color(0x99FFFFFF),
-            ),
+            border: Border.all(color: const Color(0x99FFFFFF)),
           ),
           child: child,
         ),
@@ -684,11 +611,7 @@ class _DetailLayananPageState extends State<DetailLayananPage> {
     );
   }
 
-  Widget _navItem(
-    IconData icon,
-    String label,
-    VoidCallback onTap,
-  ) {
+  Widget _navItem(IconData icon, String label, VoidCallback onTap) {
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
@@ -699,13 +622,7 @@ class _DetailLayananPageState extends State<DetailLayananPage> {
           children: [
             Icon(icon, size: 23, color: _hint),
             const SizedBox(height: 2),
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 9,
-                color: _hint,
-              ),
-            ),
+            Text(label, style: const TextStyle(fontSize: 9, color: _hint)),
           ],
         ),
       ),
@@ -715,10 +632,7 @@ class _DetailLayananPageState extends State<DetailLayananPage> {
   Widget _buildBottomNav() {
     return _glass(
       radius: 28,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: 10,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
@@ -767,10 +681,7 @@ class _DetailLayananPageState extends State<DetailLayananPage> {
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [
-                        Color(0xFFFCF4F0),
-                        Color(0xFFF3D6D0),
-                      ],
+                      colors: [Color(0xFFFCF4F0), Color(0xFFF3D6D0)],
                     ),
                   ),
                 );
