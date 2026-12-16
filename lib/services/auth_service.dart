@@ -1,24 +1,10 @@
 import 'package:google_sign_in/google_sign_in.dart';
 
 import 'api_client.dart';
+import '../helpers/google_auth.dart';
 import 'session.dart';
 
 class AuthService {
-  static Future<void>? _googleInitFuture;
-
-  static Future<void> _ensureGoogleInitialized() {
-    final clientId = const String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
-    if (clientId.isEmpty) {
-      throw ApiException(
-        'Google Sign-In belum dikonfigurasi. Isi GOOGLE_SERVER_CLIENT_ID saat build.',
-        500,
-      );
-    }
-    return _googleInitFuture ??= GoogleSignIn.instance.initialize(
-      serverClientId: clientId,
-    );
-  }
-
   static Future<String> login({
     required String email,
     required String password,
@@ -55,11 +41,11 @@ class AuthService {
   }
 
   static Future<void> loginWithGoogle() async {
-    await _ensureGoogleInitialized();
-
     late final GoogleSignInAccount account;
     try {
-      account = await GoogleSignIn.instance.authenticate();
+      account = await GoogleAuth.signIn();
+    } on GoogleAuthConfigurationException catch (e) {
+      throw ApiException(e.message, 500);
     } on GoogleSignInException catch (e) {
       if (e.code == GoogleSignInExceptionCode.canceled) {
         throw ApiException('Login Google dibatalkan', 400);
@@ -87,8 +73,7 @@ class AuthService {
       // Tetap bersihkan sesi lokal meskipun jaringan gagal
     } finally {
       try {
-        await _ensureGoogleInitialized();
-        await GoogleSignIn.instance.signOut();
+        await GoogleAuth.signOut();
       } catch (_) {
         // Abaikan jika user tidak login menggunakan Google
       }

@@ -27,7 +27,7 @@ class ApiClient {
     }
     return kIsWeb
         ? 'http://localhost:3000/api/v1'
-        : 'http://10.0.2.2:3000/api/v1';
+        : 'http://192.168.0.161:3000/api/v1';
   }
 
   static Future<Map<String, String>> _buildHeaders({

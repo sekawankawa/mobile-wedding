@@ -1,28 +1,41 @@
 import 'package:google_sign_in/google_sign_in.dart';
 
-// Pembungkus login Google supaya kode di halaman Login tetap pendek.
+class GoogleAuthConfigurationException implements Exception {
+  const GoogleAuthConfigurationException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 class GoogleAuth {
-  // ISI dengan "Web client ID" dari Google Cloud Console
-  // (OAuth client bertipe Web application).
-  // Contoh: '1234567890-abcdefg.apps.googleusercontent.com'
-  static const String serverClientId =
-      'ISI_WEB_CLIENT_ID.apps.googleusercontent.com';
+  static const String serverClientId = String.fromEnvironment(
+    'GOOGLE_SERVER_CLIENT_ID',
+  );
 
-  static bool _initialized = false;
+  static Future<void>? _initialization;
 
-  // Membuka pilihan akun Google.
-  // Mengembalikan akun kalau berhasil, dan melempar error kalau
-  // dibatalkan atau gagal (ditangkap di halaman Login).
-  static Future<GoogleSignInAccount> signIn() async {
-    if (!_initialized) {
-      await GoogleSignIn.instance.initialize(serverClientId: serverClientId);
-      _initialized = true;
+  static Future<void> initialize() {
+    if (serverClientId.trim().isEmpty) {
+      throw const GoogleAuthConfigurationException(
+        'Google Sign-In belum dikonfigurasi. Isi GOOGLE_SERVER_CLIENT_ID '
+        'dengan Web OAuth Client ID saat build.',
+      );
     }
+
+    return _initialization ??= GoogleSignIn.instance.initialize(
+      serverClientId: serverClientId.trim(),
+    );
+  }
+
+  static Future<GoogleSignInAccount> signIn() async {
+    await initialize();
     return GoogleSignIn.instance.authenticate();
   }
 
   static Future<void> signOut() async {
-    if (!_initialized) return;
+    if (_initialization == null) return;
     await GoogleSignIn.instance.signOut();
   }
 }
