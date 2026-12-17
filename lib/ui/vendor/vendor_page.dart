@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
 import '../../services/api_client.dart';
 import './vendor_api_service.dart';
 
@@ -41,9 +43,8 @@ class _VendorPageState extends State<VendorPage> {
 
   void _showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   String? _validateEmail(String? value) {
@@ -96,15 +97,13 @@ class _VendorPageState extends State<VendorPage> {
   }
 
   String? _validatePhone(String? value) {
-    if (value == null || value.trim().isEmpty) {
-      return 'Nomor HP wajib diisi';
+    final text = (value ?? '').trim();
+    if (text.isEmpty) return 'Nomor HP wajib diisi';
+    if (!RegExp(r'^\+?[0-9]+$').hasMatch(text)) {
+      return 'Nomor HP hanya boleh angka (boleh diawali +)';
     }
-    final phone = value.trim();
-    if (!RegExp(r'^\+?[0-9]+$').hasMatch(phone)) {
-      return 'Nomor HP hanya boleh berisi angka dan tanda + di awal';
-    }
-    if (phone.length < 8 || phone.length > 10) {
-      return 'Nomor HP harus 8–10 karakter';
+    if (text.length < 9 || text.length > 14) {
+      return 'Nomor HP harus 9–14 karakter';
     }
     return null;
   }
@@ -117,6 +116,7 @@ class _VendorPageState extends State<VendorPage> {
     bool obscureText = false,
     Widget? suffixIcon,
     String? Function(String?)? validator,
+    List<TextInputFormatter>? inputFormatters,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -135,6 +135,7 @@ class _VendorPageState extends State<VendorPage> {
           maxLines: maxLines,
           keyboardType: keyboardType,
           obscureText: obscureText,
+          inputFormatters: inputFormatters,
           decoration: InputDecoration(
             hintText: 'Masukkan $label',
             hintStyle: const TextStyle(color: _hint, fontSize: 13),
@@ -282,11 +283,7 @@ class _VendorPageState extends State<VendorPage> {
                 ),
                 const SizedBox(height: 18),
 
-                _field(
-                  'Kota',
-                  _cityController,
-                  validator: _validateCity,
-                ),
+                _field('Kota', _cityController, validator: _validateCity),
                 const SizedBox(height: 18),
 
                 _field('Alamat', _addressController, maxLines: 3),
@@ -297,6 +294,10 @@ class _VendorPageState extends State<VendorPage> {
                   _phoneController,
                   keyboardType: TextInputType.phone,
                   validator: _validatePhone,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9+]')),
+                    LengthLimitingTextInputFormatter(14),
+                  ],
                 ),
                 const SizedBox(height: 30),
 
