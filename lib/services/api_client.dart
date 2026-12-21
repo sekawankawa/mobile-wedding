@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart' show MediaType;
 import 'package:image_picker/image_picker.dart';
 
 import 'session.dart';
@@ -118,6 +119,8 @@ class ApiClient {
             fileField,
             await file.readAsBytes(),
             filename: file.name,
+            // tanpa ini http mengirim application/octet-stream dan backend menolak filenya
+            contentType: _imageMediaType(file),
           ),
         );
         final streamed = await request.send();
@@ -125,6 +128,17 @@ class ApiClient {
       },
       withAuth: withAuth,
     );
+  }
+
+  static MediaType _imageMediaType(XFile file) {
+    final given = file.mimeType;
+    if (given != null && given.startsWith('image/')) {
+      return MediaType.parse(given);
+    }
+    final name = (file.name.isNotEmpty ? file.name : file.path).toLowerCase();
+    if (name.endsWith('.png')) return MediaType('image', 'png');
+    if (name.endsWith('.webp')) return MediaType('image', 'webp');
+    return MediaType('image', 'jpeg'); // .jpg/.jpeg dan hasil kamera
   }
 
   static Future<bool>? _refreshInFlight;

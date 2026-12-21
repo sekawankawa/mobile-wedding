@@ -9,6 +9,7 @@ import '../../services/auth_service.dart';
 import '../../services/session.dart' as app_session;
 import '../../services/wedding_feature_service.dart';
 import '../bottom_navigation.dart';
+import '../form/status_booking_page.dart';
 import '../login_page.dart';
 import '../pencarian/pencarian_page.dart';
 import '../rencana_page.dart';
@@ -198,8 +199,9 @@ class _HomePageState extends State<HomePage> {
         break;
 
       case 'Status Booking':
-        _showMessage(
-          'Data booking belum terhubung ke backend. Status tidak ditampilkan dari data contoh.',
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => const StatusBookingPage()),
         );
         break;
     }

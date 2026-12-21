@@ -1,9 +1,14 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
 import '../bottom_navigation.dart';
 import '../../services/api_client.dart';
+import '../../services/auth_service.dart';
+import '../../services/chat_socket.dart';
+import '../vendor/vendor_bottom_navigation.dart';
+import '../vendor/vendor_navigation.dart';
 import 'detail_chat_page.dart';
 import '../asisten/asisten_page.dart';
 
@@ -26,6 +31,10 @@ class _ChatPageState extends State<ChatPage> {
   final TextEditingController _searchController = TextEditingController();
 
 
+  bool _isVendor = false;
+  final ChatSocket _socket = ChatSocket();
+  Timer? _refreshDebounce;
+
   List<_ChatConversation> _conversations = [];
 
   bool _isLoading = false;
@@ -38,11 +47,47 @@ class _ChatPageState extends State<ChatPage> {
   @override
   void initState() {
     super.initState();
+    _loadRole();
     _fetchConversations();
+    _connectSocket();
+  }
+
+  /// Vendor memakai navigasi bawah vendor (bukan navigasi user) dan melihat
+  /// nama pelanggan/rencana, bukan nama tokonya sendiri.
+  Future<void> _loadRole() async {
+    final role = await AuthService.currentRole();
+    if (!mounted) return;
+    final vendor = role == 'vendor';
+    if (vendor != _isVendor) {
+      setState(() => _isVendor = vendor);
+      _fetchConversations(silent: true);
+    }
+  }
+
+  /// Dengarkan `conversation:updated` supaya daftar chat (pesan terakhir & badge)
+  /// ikut berubah tanpa harus refresh manual.
+  Future<void> _connectSocket() async {
+    await _socket.connect(
+      onMessage: (_) {},
+      onRead: (_) {},
+      onPresence: (_, __) {},
+      onTyping: (_) {},
+      onConversationUpdated: (_) => _scheduleRefresh(),
+      onReconnect: _scheduleRefresh, // ambil yang terlewat saat koneksi putus
+    );
+  }
+
+  void _scheduleRefresh() {
+    _refreshDebounce?.cancel();
+    _refreshDebounce = Timer(const Duration(milliseconds: 400), () {
+      if (mounted) _fetchConversations(silent: true);
+    });
   }
 
   @override
   void dispose() {
+    _refreshDebounce?.cancel();
+    _socket.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -71,12 +116,14 @@ class _ChatPageState extends State<ChatPage> {
   // Sesuaikan nama field dengan response API milikmu.
   // ============================================================
 
-  Future<void> _fetchConversations() async {
+  Future<void> _fetchConversations({bool silent = false}) async {
     if (!mounted) return;
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
+    if (!silent) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    }
 
     try {
       final response = await ApiClient.get('/chat/conversations');
@@ -90,7 +137,12 @@ class _ChatPageState extends State<ChatPage> {
         final lastMessage = item['lastMessage'] is Map<String, dynamic>
             ? item['lastMessage'] as Map<String, dynamic>
             : <String, dynamic>{};
-        final name = (vendor['storeName'] ?? 'Vendor').toString();
+        final plan = item['plan'] is Map<String, dynamic>
+            ? item['plan'] as Map<String, dynamic>
+            : <String, dynamic>{};
+        final name = _isVendor
+            ? (plan['title'] ?? 'Pelanggan').toString()
+            : (vendor['storeName'] ?? 'Vendor').toString();
         final unread = (item['unreadCount'] as num?)?.toInt() ?? 0;
         final rawTime = lastMessage['createdAt'] ?? item['lastMessageAt'];
         final parsedTime = rawTime == null
@@ -103,7 +155,9 @@ class _ChatPageState extends State<ChatPage> {
         return _ChatConversation(
           id: item['id'].toString(),
           name: name,
-          category: (vendor['city'] ?? 'Vendor').toString(),
+          category: _isVendor
+              ? (plan['weddingDate']?.toString().split('T').first ?? 'Pelanggan')
+              : (vendor['city'] ?? 'Vendor').toString(),
           message: (lastMessage['content'] ??
                   (lastMessage['type'] == 'image' ? 'Mengirim gambar' : 'Belum ada pesan'))
               .toString(),
@@ -116,13 +170,18 @@ class _ChatPageState extends State<ChatPage> {
       }).toList();
 
       if (!mounted) return;
-      setState(() => _conversations = loadedConversations);
+      setState(() {
+        _conversations = loadedConversations;
+        _errorMessage = null;
+      });
     } on ApiException catch (e) {
-      if (mounted) setState(() => _errorMessage = e.message);
+      if (mounted && !silent) setState(() => _errorMessage = e.message);
     } catch (e) {
-      if (mounted) setState(() => _errorMessage = 'Gagal memuat percakapan.');
+      if (mounted && !silent) {
+        setState(() => _errorMessage = 'Gagal memuat percakapan.');
+      }
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted && !silent) setState(() => _isLoading = false);
     }
   }
 
@@ -688,7 +747,15 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
+  Widget _buildVendorBottomNav() {
+    return VendorBottomNavigation(
+      selectedIndex: 3,
+      onTap: (index) => navigateVendorTab(context, from: 3, to: index),
+    );
+  }
+
   Widget _buildBottomNav() {
+    if (_isVendor) return _buildVendorBottomNav();
     return _glass(
       radius: 28,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),

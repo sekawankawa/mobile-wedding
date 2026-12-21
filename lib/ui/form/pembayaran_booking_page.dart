@@ -1,12 +1,14 @@
-import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../services/api_client.dart';
+import '../../services/booking_service.dart';
 import '../bottom_navigation.dart';
-import 'booking_confirmation_page.dart';
+import '../home/detail_chat_page.dart';
 
 enum PaymentProofStatus { empty, uploaded, pending, rejected }
 
@@ -28,6 +30,14 @@ class PembayaranBookingPage extends StatefulWidget {
   final String kecamatan;
   final String totalPrice;
 
+  // Terhubung ke backend: id booking (deal) + rekening vendor dari GET /bookings/:id.
+  final String? bookingId;
+  final String? vendorName;
+  final String? conversationId;
+  final String? bankName;
+  final String? accountNumber;
+  final String? accountHolder;
+
   // Gunakan rejected jika status bukti dari server ditolak.
   final PaymentProofStatus initialStatus;
 
@@ -48,7 +58,13 @@ class PembayaranBookingPage extends StatefulWidget {
     this.provinsi = '-',
     this.kota = '-',
     this.kecamatan = '-',
-    this.totalPrice = 'Rp100.000.000',
+    this.totalPrice = '-',
+    this.bookingId,
+    this.vendorName,
+    this.conversationId,
+    this.bankName,
+    this.accountNumber,
+    this.accountHolder,
     this.initialStatus = PaymentProofStatus.empty,
   });
 
@@ -69,13 +85,16 @@ class _PembayaranBookingPageState extends State<PembayaranBookingPage> {
 
   final ImagePicker _picker = ImagePicker();
 
-  File? _proofImage;
+  // XFile + bytes (bukan dart:io File) supaya jalan juga di Flutter Web.
+  XFile? _proofImage;
+  Uint8List? _proofBytes;
 
   late PaymentProofStatus _status;
 
-  static const String _bankName = 'Bank BCA';
-  static const String _accountNumber = '0000 0000 00';
-  static const String _accountHolder = 'PT Royale Hall';
+  String get _bankName => widget.bankName ?? '-';
+  String get _accountNumber => widget.accountNumber ?? '-';
+  String get _accountHolder => widget.accountHolder ?? '-';
+  bool _submitting = false;
 
   @override
   void initState() {
@@ -287,7 +306,7 @@ class _PembayaranBookingPageState extends State<PembayaranBookingPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Gold · ${widget.packageName}',
+                      widget.packageName,
                       style: const TextStyle(
                         fontFamily: _serif,
                         fontSize: 11,
@@ -373,11 +392,66 @@ class _PembayaranBookingPageState extends State<PembayaranBookingPage> {
     );
   }
 
+  // Vendor belum mengisi rekening di profilnya.
+  Widget _buildNoBankCard() {
+    final convId = widget.conversationId;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.9),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _pink),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Rekening Penyedia',
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              color: _dark,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '${(widget.vendorName ?? '').isEmpty ? 'Penyedia' : widget.vendorName} belum menambahkan nomor rekening. '
+            'Hubungi penyedia lewat chat untuk mendapatkan rekening tujuan sebelum mentransfer.',
+            style: const TextStyle(fontSize: 8, color: _brown, height: 1.5),
+          ),
+          if (convId != null && convId.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => DetailChatPage(conversationId: convId),
+                ),
+              ),
+              icon: const Icon(Icons.chat_bubble_outline, size: 12),
+              label: const Text('Chat penyedia', style: TextStyle(fontSize: 9)),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: _rose,
+                side: const BorderSide(color: _pink),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   // ==============================
   // REKENING PENYEDIA
   // ==============================
 
+  bool get _hasBankInfo =>
+      (widget.accountNumber ?? '').trim().isNotEmpty &&
+      (widget.bankName ?? '').trim().isNotEmpty;
+
   Widget _buildBankCard() {
+    if (!_hasBankInfo) return _buildNoBankCard();
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(13),
@@ -395,7 +469,7 @@ class _PembayaranBookingPageState extends State<PembayaranBookingPage> {
 
           const SizedBox(height: 7),
 
-          const Text(
+          Text(
             _bankName,
             style: TextStyle(
               fontSize: 9,
@@ -430,7 +504,7 @@ class _PembayaranBookingPageState extends State<PembayaranBookingPage> {
               OutlinedButton.icon(
                 onPressed: () async {
                   await Clipboard.setData(
-                    const ClipboardData(text: _accountNumber),
+                    ClipboardData(text: _accountNumber),
                   );
 
                   if (mounted) {
@@ -459,7 +533,7 @@ class _PembayaranBookingPageState extends State<PembayaranBookingPage> {
 
           const SizedBox(height: 3),
 
-          const Text(
+          Text(
             _accountHolder,
             style: TextStyle(
               fontSize: 9,
@@ -646,11 +720,9 @@ class _PembayaranBookingPageState extends State<PembayaranBookingPage> {
 
       if (pickedFile == null) return;
 
-      final file = File(pickedFile.path);
+      final bytes = await pickedFile.readAsBytes();
 
-      final int fileSize = await file.length();
-
-      if (fileSize > 5 * 1024 * 1024) {
+      if (bytes.length > 5 * 1024 * 1024) {
         _showMessage('Ukuran gambar maksimal 5 MB.');
         return;
       }
@@ -658,7 +730,8 @@ class _PembayaranBookingPageState extends State<PembayaranBookingPage> {
       if (!mounted) return;
 
       setState(() {
-        _proofImage = file;
+        _proofImage = pickedFile;
+        _proofBytes = bytes;
         _status = PaymentProofStatus.uploaded;
       });
 
@@ -768,8 +841,8 @@ class _PembayaranBookingPageState extends State<PembayaranBookingPage> {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(6),
-                    child: Image.file(
-                      _proofImage!,
+                    child: Image.memory(
+                      _proofBytes!,
                       width: 65,
                       height: 75,
                       fit: BoxFit.cover,
@@ -792,7 +865,7 @@ class _PembayaranBookingPageState extends State<PembayaranBookingPage> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '${(_proofImage!.lengthSync() / 1024).toStringAsFixed(0)} KB',
+                          '${((_proofBytes?.length ?? 0) / 1024).toStringAsFixed(0)} KB',
                           style: const TextStyle(fontSize: 8, color: _hint),
                         ),
                         const SizedBox(height: 5),
@@ -839,7 +912,7 @@ class _PembayaranBookingPageState extends State<PembayaranBookingPage> {
     final bool isPending = _status == PaymentProofStatus.pending;
 
     // Bukti gambar bersifat opsional. Tombol aktif selama belum menunggu verifikasi.
-    final bool canSubmit = _status != PaymentProofStatus.pending;
+    final bool canSubmit = _status != PaymentProofStatus.pending && !_submitting;
 
     return SizedBox(
       width: double.infinity,
@@ -866,19 +939,32 @@ class _PembayaranBookingPageState extends State<PembayaranBookingPage> {
     );
   }
 
-  void _submitPayment() {
-    if (_status == PaymentProofStatus.pending) return;
+  Future<void> _submitPayment() async {
+    if (_status == PaymentProofStatus.pending || _submitting) return;
     if (_proofImage == null) {
       _showMessage('Pilih bukti transfer terlebih dahulu.');
       return;
     }
+    final bookingId = widget.bookingId;
+    if (bookingId == null || bookingId.isEmpty) {
+      _showMessage('Booking belum terhubung. Buka dari menu Status Booking.');
+      return;
+    }
 
-    // Halaman ini belum menerima dealId/planNeedId dari alur booking,
-    // sehingga bukti belum dapat dikirim ke endpoint receipt dengan aman.
-    // Jangan mengubah status menjadi pending atau menganggap bukti terkirim.
-    _showMessage(
-      'Bukti belum terkirim. Hubungkan booking dengan kesepakatan vendor terlebih dahulu.',
-    );
+    setState(() => _submitting = true);
+    try {
+      await BookingService.uploadPaymentProof(bookingId, _proofImage!);
+      if (!mounted) return;
+      setState(() => _status = PaymentProofStatus.pending);
+      _showMessage('Bukti pembayaran terkirim. Menunggu validasi vendor.');
+      Navigator.pop(context, true);
+    } on ApiException catch (e) {
+      _showMessage(e.message);
+    } catch (_) {
+      _showMessage('Gagal mengirim bukti pembayaran. Coba lagi.');
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
   }
 
   // BOTTOM NAVIGATION

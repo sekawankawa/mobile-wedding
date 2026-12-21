@@ -6,6 +6,7 @@ class Session {
   static const _keyUserId = 'user_id';
   static const _keyUserName = 'user_name';
   static const _keyUserEmail = 'user_email';
+  static const _keyRole = 'user_role';
   static const _keyPlanId = 'active_plan_id';
   static const _keyChatbotSessionId = 'chatbot_session_id';
 
@@ -15,6 +16,7 @@ class Session {
     required String userId,
     required String name,
     required String email,
+    String? role,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     final previousUserId = prefs.getString(_keyUserId);
@@ -27,6 +29,7 @@ class Session {
     await prefs.setString(_keyUserId, userId);
     await prefs.setString(_keyUserName, name);
     await prefs.setString(_keyUserEmail, email);
+    if (role != null && role.isNotEmpty) await prefs.setString(_keyRole, role);
   }
 
   static Future<void> updateTokens({
@@ -77,6 +80,17 @@ class Session {
     };
   }
 
+  /// 'user' | 'vendor' | 'admin'; null kalau belum tersimpan (sesi lama sebelum role disimpan).
+  static Future<String?> getRole() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_keyRole);
+  }
+
+  static Future<void> saveRole(String role) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyRole, role);
+  }
+
   static Future<bool> isLoggedIn() async {
     final token = await getAccessToken();
     return token != null && token.isNotEmpty;
@@ -89,6 +103,7 @@ class Session {
     await prefs.remove(_keyUserId);
     await prefs.remove(_keyUserName);
     await prefs.remove(_keyUserEmail);
+    await prefs.remove(_keyRole);
     await prefs.remove(_keyPlanId);
     await prefs.remove(_keyChatbotSessionId);
   }

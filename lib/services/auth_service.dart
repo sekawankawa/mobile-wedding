@@ -89,6 +89,7 @@ class AuthService {
       userId: user['id'].toString(),
       name: (user['name'] ?? '').toString(),
       email: (user['email'] ?? '').toString(),
+      role: (user['role'] ?? 'user').toString(),
     );
     // Autentikasi tidak boleh tampak gagal hanya karena sinkronisasi plan gagal.
     try {
@@ -97,6 +98,22 @@ class AuthService {
       // Plan akan dimuat ulang saat halaman fitur dibuka.
     }
     return (user['role'] ?? 'user').toString();
+  }
+
+  /// Role akun yang sedang login. Sesi lama (belum menyimpan role) dicek lewat
+  /// GET /vendors/me: berhasil = vendor, selain itu = user.
+  static Future<String> currentRole() async {
+    final saved = await Session.getRole();
+    if (saved != null && saved.isNotEmpty) return saved;
+    String role = 'user';
+    try {
+      await ApiClient.get('/vendors/me');
+      role = 'vendor';
+    } catch (_) {
+      role = 'user';
+    }
+    await Session.saveRole(role);
+    return role;
   }
 
   static Future<String?> syncActivePlan() async {

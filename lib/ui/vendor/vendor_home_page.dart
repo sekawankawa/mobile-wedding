@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:smart_wedding_planning_system/ui/vendor/vendor_bottom_navigation.dart';
 import '../../services/auth_service.dart';
 import '../login_page.dart';
 import 'vendor_api_service.dart';
 
-import 'vendor_bottom_navigation.dart';
+import 'vendor_navigation.dart';
 
 import 'vendor_services_page.dart';
 import 'vendor_booking_page.dart';
@@ -549,15 +550,8 @@ class _VendorHomePageState extends State<VendorHomePage> {
 
               VendorBottomNavigation(
                 selectedIndex: _selectedIndex,
-                onTap: (index) {
-                  if (index == 1) {
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const VendorBookingPage()));
-                  } else if (index == 2) {
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const VendorSchedulePage()));
-                  } else if (index == 3) {
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const ChatPage()));
-                  }
-                },
+                onTap: (index) =>
+                    navigateVendorTab(context, from: 0, to: index),
               ),
             ],
           ),

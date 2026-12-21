@@ -19,6 +19,7 @@ class ChatSocket {
     required void Function(String userId, bool online) onPresence,
     required void Function(String userId) onTyping,
     void Function()? onReconnect,
+    void Function(Map<String, dynamic> update)? onConversationUpdated,
   }) async {
     final token = await Session.getAccessToken();
     if (token == null) return;
@@ -44,6 +45,10 @@ class ChatSocket {
     });
     s.on('typing', (d) {
       if (d is Map) onTyping('${d['userId']}');
+    });
+    // server mengabari inbox (pesan terakhir, badge) walau ruang chat tidak sedang dibuka
+    s.on('conversation:updated', (d) {
+      if (d is Map) onConversationUpdated?.call(Map<String, dynamic>.from(d));
     });
     s.onReconnect((_) => onReconnect?.call());
     s.on(

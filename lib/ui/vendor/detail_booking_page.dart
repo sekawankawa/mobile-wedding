@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/api_client.dart';
 import 'vendor_booking_page.dart';
+import 'vendor_deal_actions.dart';
 
 class VendorDetailBookingPage extends StatelessWidget {
   final Booking booking;
@@ -462,8 +463,20 @@ class _BookingActionsState extends State<_BookingActions> {
 
   @override
   Widget build(BuildContext context) {
+    // Setelah tanggal disetujui: vendor melihat bukti bayar lalu validasi / tolak.
+    final code = widget.booking.statusCode;
+    if (code == 'accepted' || code == 'confirmed') {
+      return VendorDealActions(
+        dealId: widget.booking.id,
+        statusCode: code,
+        onChanged: () {
+          if (mounted) Navigator.pop(context, true); // daftar booking memuat ulang
+        },
+      );
+    }
+
     // Hanya booking yang menunggu respons yang bisa disetujui / ditolak.
-    if (widget.booking.statusCode != 'pending') {
+    if (code != 'pending') {
       return Align(
         alignment: Alignment.centerLeft,
         child: Text(

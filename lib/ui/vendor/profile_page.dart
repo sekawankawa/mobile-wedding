@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'vendor_api_service.dart';
 
@@ -34,22 +33,40 @@ class _VendorBusinessProfilePageState extends State<VendorBusinessProfilePage> {
     final phone = TextEditingController(text: (_profile['phone'] ?? '').toString());
     final address = TextEditingController(text: (_profile['address'] ?? '').toString());
     final city = TextEditingController(text: (_profile['city'] ?? '').toString());
+    final bankName = TextEditingController(text: (_profile['bankName'] ?? '').toString());
+    final bankNumber = TextEditingController(text: (_profile['bankAccountNumber'] ?? '').toString());
+    final bankHolder = TextEditingController(text: (_profile['bankAccountHolder'] ?? '').toString());
+    const optional = {'Deskripsi', 'Nama bank', 'Nomor rekening', 'Atas nama rekening'};
     final formKey = GlobalKey<FormState>();
     final saved = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('Edit Profil Bisnis'),
       content: SingleChildScrollView(child: Form(key: formKey, child: Column(mainAxisSize: MainAxisSize.min, children: [
-        for (final entry in <String, TextEditingController>{'Nama bisnis': store, 'Deskripsi': description, 'Telepon': phone, 'Alamat': address, 'Kota': city}.entries)
-          Padding(padding: const EdgeInsets.only(bottom: 8), child: TextFormField(controller: entry.value, maxLines: entry.key == 'Deskripsi' || entry.key == 'Alamat' ? 2 : 1, decoration: InputDecoration(labelText: entry.key), validator: (v) => (v == null || v.trim().isEmpty) && entry.key != 'Deskripsi' ? 'Wajib diisi' : null)),
+        for (final entry in <String, TextEditingController>{'Nama bisnis': store, 'Deskripsi': description, 'Telepon': phone, 'Alamat': address, 'Kota': city, 'Nama bank': bankName, 'Nomor rekening': bankNumber, 'Atas nama rekening': bankHolder}.entries)
+          Padding(padding: const EdgeInsets.only(bottom: 8), child: TextFormField(controller: entry.value, maxLines: entry.key == 'Deskripsi' || entry.key == 'Alamat' ? 2 : 1, keyboardType: entry.key == 'Nomor rekening' ? TextInputType.number : TextInputType.text, decoration: InputDecoration(labelText: entry.key, helperText: entry.key == 'Nomor rekening' ? 'Rekening tujuan pembayaran dari pelanggan (6-30 digit)' : null), validator: (v) {
+          final text = (v ?? '').trim();
+          if (text.isEmpty) return optional.contains(entry.key) ? null : 'Wajib diisi';
+          if (entry.key == 'Nomor rekening' && !RegExp(r'^\d{6,30}$').hasMatch(text)) return 'Hanya angka, 6-30 digit';
+          return null;
+        })),
       ]))),
       actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')), ElevatedButton(onPressed: () async {
         if (!formKey.currentState!.validate()) return;
         try {
-          await VendorApiService.updateProfile({'storeName': store.text.trim(), 'description': description.text.trim(), 'phone': phone.text.trim(), 'address': address.text.trim(), 'city': city.text.trim()});
+          await VendorApiService.updateProfile({
+            'storeName': store.text.trim(),
+            'description': description.text.trim(),
+            'phone': phone.text.trim(),
+            'address': address.text.trim(),
+            'city': city.text.trim(),
+            if (bankName.text.trim().isNotEmpty) 'bankName': bankName.text.trim(),
+            if (bankNumber.text.trim().isNotEmpty) 'bankAccountNumber': bankNumber.text.trim(),
+            if (bankHolder.text.trim().isNotEmpty) 'bankAccountHolder': bankHolder.text.trim(),
+          });
           if (ctx.mounted) Navigator.pop(ctx, true);
         } catch (e) { if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('Gagal menyimpan profil: $e'))); }
       }, child: const Text('Simpan'))],
     ));
-    store.dispose(); description.dispose(); phone.dispose(); address.dispose(); city.dispose();
+    store.dispose(); description.dispose(); phone.dispose(); address.dispose(); city.dispose(); bankName.dispose(); bankNumber.dispose(); bankHolder.dispose();
     if (saved == true) _loadProfile();
   }
 

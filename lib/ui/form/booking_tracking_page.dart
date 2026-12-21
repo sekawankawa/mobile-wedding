@@ -2,9 +2,11 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:smart_wedding_planning_system/services/api_client.dart';
+import 'package:smart_wedding_planning_system/services/booking_service.dart';
 import 'package:smart_wedding_planning_system/ui/bottom_navigation.dart';
+import 'package:smart_wedding_planning_system/ui/home/detail_chat_page.dart';
 import 'package:smart_wedding_planning_system/ui/form/pembayaran_booking_page.dart';
-import 'package:smart_wedding_planning_system/ui/form/booking_confirmation_page.dart';
 
 enum BookingStatus {
   waitingDate,
@@ -31,6 +33,18 @@ class BookingTrackingPage extends StatefulWidget {
   final String? packageId;
   final String? vendorId;
 
+  // Data dari GET /bookings/:id (null = halaman dipakai tanpa backend).
+  final String? bookingId;
+  final String? totalPrice;
+  final String? bankName;
+  final String? accountNumber;
+  final String? accountHolder;
+  final String? rejectReason; // alasan tanggal ditolak / catatan bukti ditolak
+  final bool isCancelled;
+  final String? vendorName;
+  final String? bookingCode;
+  final String? conversationId;
+
   final BookingStatus initialStatus;
 
   const BookingTrackingPage({
@@ -49,6 +63,16 @@ class BookingTrackingPage extends StatefulWidget {
     required this.catatan,
     this.packageId,
     this.vendorId,
+    this.bookingId,
+    this.totalPrice,
+    this.bankName,
+    this.accountNumber,
+    this.accountHolder,
+    this.rejectReason,
+    this.isCancelled = false,
+    this.vendorName,
+    this.bookingCode,
+    this.conversationId,
     this.initialStatus = BookingStatus.waitingDate,
   });
 
@@ -81,6 +105,67 @@ class _BookingTrackingPageState extends State<BookingTrackingPage> {
         behavior: SnackBarBehavior.floating,
       ),
     );
+  }
+
+  Future<void> _openPayment({required bool rejected}) async {
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => PembayaranBookingPage(
+          packageName: widget.packageName,
+          packageLocation: widget.packageLocation,
+          packageCapacity: widget.packageCapacity,
+          selectedDate: widget.selectedDate,
+          namaPria: widget.namaPria,
+          namaWanita: widget.namaWanita,
+          whatsapp: widget.whatsapp,
+          email: widget.email,
+          jumlahTamu: widget.jumlahTamu,
+          alamat: widget.alamat,
+          detailAlamat: widget.detailAlamat,
+          catatan: widget.catatan,
+          totalPrice: widget.totalPrice ?? '-',
+          bookingId: widget.bookingId,
+          vendorName: widget.vendorName,
+          conversationId: widget.conversationId,
+          bankName: widget.bankName,
+          accountNumber: widget.accountNumber,
+          accountHolder: widget.accountHolder,
+          initialStatus: rejected
+              ? PaymentProofStatus.rejected
+              : PaymentProofStatus.empty,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (result == true) _markPaymentSubmitted();
+  }
+
+  Future<void> _reschedule() async {
+    final id = widget.bookingId;
+    if (id == null) {
+      _showMessage('Booking belum terhubung ke backend.');
+      return;
+    }
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: now.add(const Duration(days: 1)),
+      firstDate: now,
+      lastDate: DateTime(2035),
+    );
+    if (picked == null || !mounted) return;
+    final iso =
+        '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+    try {
+      await BookingService.reschedule(id, iso);
+      if (!mounted) return;
+      Navigator.pop(context); // daftar status booking memuat ulang otomatis
+    } on ApiException catch (e) {
+      _showMessage(e.message);
+    } catch (_) {
+      _showMessage('Gagal mengajukan tanggal baru.');
+    }
   }
 
   void _changeStatus(BookingStatus status) {
@@ -350,7 +435,7 @@ class _BookingTrackingPageState extends State<BookingTrackingPage> {
                       style: const TextStyle(fontSize: 8, color: hint),
                     ),
                     Text(
-                      'ID Booking · WP-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}',
+                      'ID Booking · ${(widget.bookingCode ?? '').isEmpty ? '-' : widget.bookingCode}',
                       style: const TextStyle(fontSize: 7, color: hint),
                     ),
                   ],
@@ -375,8 +460,8 @@ class _BookingTrackingPageState extends State<BookingTrackingPage> {
                 'Estimasi biaya',
                 style: TextStyle(fontSize: 8, color: hint),
               ),
-              const Text(
-                'Rp100.000.000',
+              Text(
+                widget.totalPrice ?? '-',
                 style: TextStyle(
                   fontSize: 12,
                   color: rose,
@@ -435,6 +520,11 @@ class _BookingTrackingPageState extends State<BookingTrackingPage> {
     }
   }
 
+  String _reasonSuffix() {
+    final r = widget.rejectReason?.trim() ?? '';
+    return r.isEmpty ? '' : ' Alasan: $r';
+  }
+
   String get _statusDescription {
     switch (_status) {
       case BookingStatus.waitingDate:
@@ -442,12 +532,15 @@ class _BookingTrackingPageState extends State<BookingTrackingPage> {
       case BookingStatus.approved:
         return 'Tanggal ${widget.selectedDate} telah disetujui penyedia. Lanjutkan pembayaran untuk memproses booking kamu.';
       case BookingStatus.rejected:
-        return 'Tanggal yang kamu pilih tidak tersedia. Silakan pilih tanggal lain.';
+        if (widget.isCancelled) {
+          return 'Booking ini dibatalkan.${_reasonSuffix()}';
+        }
+        return 'Tanggal yang kamu pilih tidak tersedia. Silakan pilih tanggal lain.${_reasonSuffix()}';
       case BookingStatus.verifyingPayment:
-        return 'Bukti transaksi telah dikirim melalui chat. '
+        return 'Bukti pembayaran sudah terkirim. '
             'Penyedia sedang memeriksa bukti tersebut.';
       case BookingStatus.needsCorrection:
-        return 'Bukti pembayaran perlu diperbaiki. Pastikan nominal dan nama pengirim sesuai dengan instruksi penyedia.';
+        return 'Bukti pembayaran perlu diperbaiki. Pastikan nominal dan nama pengirim sesuai dengan instruksi penyedia.${_reasonSuffix()}';
       case BookingStatus.confirmed:
         return 'Booking kamu untuk ${widget.selectedDate} berhasil dikonfirmasi. Semua tahap pengajuan sudah selesai.';
     }
@@ -550,45 +643,17 @@ class _BookingTrackingPageState extends State<BookingTrackingPage> {
         return SizedBox(
           width: double.infinity,
           child: ElevatedButton.icon(
-            onPressed: () async {
-              final result = await Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => PembayaranBookingPage(
-                    packageName: widget.packageName,
-                    packageLocation: widget.packageLocation,
-                    packageCapacity: widget.packageCapacity,
-                    selectedDate: widget.selectedDate,
-                    namaPria: widget.namaPria,
-                    namaWanita: widget.namaWanita,
-                    whatsapp: widget.whatsapp,
-                    email: widget.email,
-                    jumlahTamu: widget.jumlahTamu,
-                    alamat: widget.alamat,
-                    detailAlamat: widget.detailAlamat,
-                    catatan: widget.catatan,
-                    totalPrice: 'Rp100.000.000',
-                  ),
-                ),
-              );
-              if (!mounted) return;
-
-              if (result == true) {
-                _markPaymentSubmitted();
-              }
-            },
+            onPressed: () => _openPayment(rejected: false),
             icon: const Icon(Icons.payment),
             label: const Text('Lanjutkan ke Pembayaran'),
           ),
         );
 
       case BookingStatus.rejected:
-        return _wideButton(
-          'Ganti Tanggal',
-          () => _showMessage(
-            'Silakan hubungi penyedia untuk memilih tanggal baru.',
-          ),
-        );
+        if (widget.isCancelled) {
+          return _wideButton('Booking dibatalkan', () {}, disabled: true);
+        }
+        return _wideButton('Ganti Tanggal', _reschedule);
       case BookingStatus.verifyingPayment:
         return _wideButton(
           'Menunggu pemeriksaan penyedia',
@@ -598,7 +663,7 @@ class _BookingTrackingPageState extends State<BookingTrackingPage> {
       case BookingStatus.needsCorrection:
         return _wideButton(
           'Upload Ulang Bukti',
-          () => _changeStatus(BookingStatus.verifyingPayment),
+          () => _openPayment(rejected: true),
         );
       case BookingStatus.confirmed:
         return SizedBox(
@@ -779,8 +844,8 @@ class _BookingTrackingPageState extends State<BookingTrackingPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'The Royale Hall',
+                    Text(
+                      (widget.vendorName ?? '').isEmpty ? '-' : widget.vendorName!,
                       style: TextStyle(
                         fontFamily: serif,
                         fontSize: 11,
@@ -788,7 +853,7 @@ class _BookingTrackingPageState extends State<BookingTrackingPage> {
                       ),
                     ),
                     Text(
-                      'Vendor venue · ${widget.packageLocation}',
+                      'Penyedia layanan · ${widget.packageLocation}',
                       style: const TextStyle(fontSize: 7, color: hint),
                     ),
                   ],
@@ -799,7 +864,17 @@ class _BookingTrackingPageState extends State<BookingTrackingPage> {
           const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: () {
-              _showMessage('Fitur chat penyedia menunggu koneksi backend.');
+              final convId = widget.conversationId;
+              if (convId == null || convId.isEmpty) {
+                _showMessage('Percakapan dengan penyedia belum tersedia.');
+                return;
+              }
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => DetailChatPage(conversationId: convId),
+                ),
+              );
             },
             icon: const Icon(Icons.chat_bubble_outline, size: 13),
             label: const Text(
@@ -912,7 +987,7 @@ class _BookingTrackingPageState extends State<BookingTrackingPage> {
                         _packageCard(),
                         _statusCard(),
                         _progressCard(),
-                        if (kDebugMode) _testingControls(),
+                        if (kDebugMode && widget.bookingId == null) _testingControls(),
                         _vendorCard(),
                       ],
                     ),
