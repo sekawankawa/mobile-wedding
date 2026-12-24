@@ -217,6 +217,100 @@ class _VendorDealActionsState extends State<VendorDealActions> {
         ),
       );
 
+  static String _rupiah(num n) {
+    final s = n.round().toString();
+    final b = StringBuffer();
+    for (var i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) b.write('.');
+      b.write(s[i]);
+    }
+    return 'Rp$b';
+  }
+
+  /// Hasil pemeriksaan otomatis (OCR) saat pelanggan mengunggah bukti.
+  /// Hanya bantuan: keputusan validasi tetap di tangan vendor.
+  Widget _analysisPanel(dynamic raw) {
+    if (raw is! Map || raw['status'] == null) return const SizedBox.shrink();
+    final a = Map<String, dynamic>.from(raw);
+    final status = a['status'].toString();
+
+    if (status == 'tidak_tersedia') {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: _info('Pemeriksaan otomatis tidak tersedia. Periksa bukti secara manual.'),
+      );
+    }
+
+    final ok = status == 'sesuai';
+    final color = ok ? _green : const Color(0xFFC0392B);
+
+    Widget row(String label, String value, {bool? match}) => Padding(
+      padding: const EdgeInsets.only(top: 3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 92,
+            child: Text(label, style: const TextStyle(fontSize: 10, color: _hint)),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(fontSize: 10.5, color: _dark, fontWeight: FontWeight.w600),
+            ),
+          ),
+          if (match != null)
+            Icon(
+              match ? Icons.check_circle : Icons.error_outline,
+              size: 13,
+              color: match ? _green : const Color(0xFFC0392B),
+            ),
+        ],
+      ),
+    );
+
+    final amount = a['amountDetected'];
+    final bank = a['bank'] is List ? (a['bank'] as List).join(', ') : '';
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            ok ? 'Pemeriksaan otomatis: sesuai' : 'Pemeriksaan otomatis: perlu dicek manual',
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: color),
+          ),
+          row(
+            'Nominal terbaca',
+            amount is num ? _rupiah(amount) : 'Tidak terbaca',
+            match: a['amountMatches'] is bool ? a['amountMatches'] as bool : null,
+          ),
+          row(
+            'Penerima',
+            (a['recipientDetected'] ?? 'Tidak terbaca').toString(),
+            match: a['recipientMatches'] is bool ? a['recipientMatches'] as bool : null,
+          ),
+          row('Status transfer', (a['transferStatus'] ?? '-').toString()),
+          if ((a['date'] ?? '').toString().isNotEmpty) row('Tanggal', a['date'].toString()),
+          if ((a['reference'] ?? '').toString().isNotEmpty) row('No. referensi', a['reference'].toString()),
+          if (bank.isNotEmpty) row('Bank', bank),
+          const SizedBox(height: 5),
+          const Text(
+            'OCR tidak dapat memastikan keaslian transaksi. Cocokkan dengan mutasi rekening Anda sebelum memvalidasi.',
+            style: TextStyle(fontSize: 9, color: _hint, height: 1.4),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _receiptSection() {
     if (_loadingReceipt) {
       return const Center(
@@ -288,6 +382,7 @@ class _VendorDealActionsState extends State<VendorDealActions> {
           ),
         ),
         const SizedBox(height: 10),
+        _analysisPanel(receipt['ocrAnalysis']),
         if (status == 'pending' && widget.statusCode == 'accepted')
           Row(children: [
             Expanded(child: _outline('Tolak Bukti', () => _validate(false))),

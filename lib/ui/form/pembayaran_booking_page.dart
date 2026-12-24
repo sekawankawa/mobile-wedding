@@ -932,7 +932,11 @@ class _PembayaranBookingPageState extends State<PembayaranBookingPage> {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
         ),
         child: Text(
-          isPending ? 'Menunggu Verifikasi' : 'Kirim Bukti Pembayaran',
+          isPending
+              ? 'Menunggu Verifikasi'
+              : _submitting
+              ? 'Memproses bukti...'
+              : 'Kirim Bukti Pembayaran',
           style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w600),
         ),
       ),
@@ -953,10 +957,18 @@ class _PembayaranBookingPageState extends State<PembayaranBookingPage> {
 
     setState(() => _submitting = true);
     try {
-      await BookingService.uploadPaymentProof(bookingId, _proofImage!);
+      // Server memproses bukti dulu (OCR: baca nominal, penerima, status) lalu menyimpannya.
+      final res = await BookingService.uploadPaymentProof(bookingId, _proofImage!);
       if (!mounted) return;
       setState(() => _status = PaymentProofStatus.pending);
-      _showMessage('Bukti pembayaran terkirim. Menunggu validasi vendor.');
+      final receipt = res['receipt'];
+      final analysis = receipt is Map ? receipt['analysis'] : null;
+      final check = analysis is Map ? analysis['status']?.toString() : null;
+      _showMessage(
+        check == 'perlu_pemeriksaan'
+            ? 'Bukti terkirim. Sebagian data (nominal/penerima) belum terbaca sesuai, vendor akan memeriksa manual.'
+            : 'Bukti pembayaran terkirim. Menunggu validasi vendor.',
+      );
       Navigator.pop(context, true);
     } on ApiException catch (e) {
       _showMessage(e.message);
