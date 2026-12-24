@@ -11,6 +11,7 @@ import '../services/session.dart' as app_session;
 import '../services/wedding_feature_service.dart';
 import 'bottom_navigation.dart';
 import 'login_page.dart';
+import 'rencana/dream_form_card.dart';
 
 class _Task {
   String? id;
@@ -89,8 +90,8 @@ class _RencanaPageState extends State<RencanaPage> {
       final List<dynamic> list = rawTasks is List
           ? rawTasks
           : (rawTasks is Map<String, dynamic> && rawTasks['items'] is List)
-              ? rawTasks['items']
-              : [];
+          ? rawTasks['items']
+          : [];
 
       if (mounted) {
         setState(() {
@@ -99,12 +100,14 @@ class _RencanaPageState extends State<RencanaPage> {
             ..addAll(
               list.map((item) {
                 final map = item as Map<String, dynamic>;
-                final rawDate = map['dueDate'] ?? map['date'] ?? map['createdAt'];
+                final rawDate =
+                    map['dueDate'] ?? map['date'] ?? map['createdAt'];
                 final parsedDate = rawDate != null
                     ? (DateTime.tryParse(rawDate.toString())?.toLocal() ??
-                        DateTime.now())
+                          DateTime.now())
                     : DateTime.now();
-                final isDone = map['isDone'] == true ||
+                final isDone =
+                    map['isDone'] == true ||
                     map['done'] == true ||
                     map['isCompleted'] == true;
 
@@ -112,7 +115,9 @@ class _RencanaPageState extends State<RencanaPage> {
                   id: map['id']?.toString(),
                   title: (map['title'] ?? 'Tugas').toString(),
                   date: parsedDate,
-                  priority: _mapPriorityFromBackend(map['priority']?.toString()),
+                  priority: _mapPriorityFromBackend(
+                    map['priority']?.toString(),
+                  ),
                   done: isDone,
                 );
               }),
@@ -181,10 +186,7 @@ class _RencanaPageState extends State<RencanaPage> {
       final isoDate = picked.toIso8601String().split('T').first;
 
       if (planId != null) {
-        await ApiClient.patch(
-          '/plans/$planId',
-          body: {'weddingDate': isoDate},
-        );
+        await ApiClient.patch('/plans/$planId', body: {'weddingDate': isoDate});
       } else {
         final profile = await app_session.Session.getUserProfile();
         final userName = profile['name']?.trim();
@@ -322,11 +324,10 @@ class _RencanaPageState extends State<RencanaPage> {
                       if (planId == null) {
                         final createdPlan =
                             await WeddingFeatureService.saveOrUpdatePlan(
-                          title: 'Rencana Pernikahan',
-                          weddingDate: _weddingDate ??
-                              DateTime.now().add(const Duration(days: 180)),
-                          totalBudget: 0,
-                        );
+                              title: 'Rencana Pernikahan',
+                              weddingDate: _weddingDate,
+                              totalBudget: 0,
+                            );
                         planId = createdPlan['id'].toString();
                       }
 
@@ -385,10 +386,7 @@ class _RencanaPageState extends State<RencanaPage> {
     if (task.id == null) return;
 
     try {
-      await ApiClient.patch(
-        '/tasks/${task.id}',
-        body: {'isDone': newValue},
-      );
+      await ApiClient.patch('/tasks/${task.id}', body: {'isDone': newValue});
     } on ApiException catch (e) {
       if (mounted) {
         setState(() {
@@ -607,19 +605,12 @@ class _RencanaPageState extends State<RencanaPage> {
       children: const [
         Text(
           'Rencana Pernikahan',
-          style: TextStyle(
-            fontFamily: _serif,
-            fontSize: 25,
-            color: _textDark,
-          ),
+          style: TextStyle(fontFamily: _serif, fontSize: 25, color: _textDark),
         ),
         SizedBox(height: 3),
         Text(
           'Selangkah lebih dekat ke hari bahagia',
-          style: TextStyle(
-            fontSize: 11,
-            color: _hint,
-          ),
+          style: TextStyle(fontSize: 11, color: _hint),
         ),
       ],
     );
@@ -973,6 +964,8 @@ class _RencanaPageState extends State<RencanaPage> {
                         _buildTopNavbar(),
                         const SizedBox(height: 14),
                         _buildWeddingDateCard(),
+                        const SizedBox(height: 14),
+                        const DreamFormCard(),
                         const SizedBox(height: 14),
                         _buildFilter(),
                         const SizedBox(height: 16),

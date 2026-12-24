@@ -25,6 +25,7 @@ class ReviewBookingPage extends StatelessWidget {
   final String detailAlamat;
   final String catatan;
   final String? packageId;
+  final String? serviceItemId;
   final String? vendorId;
 
   const ReviewBookingPage({
@@ -45,6 +46,7 @@ class ReviewBookingPage extends StatelessWidget {
     required this.detailAlamat,
     required this.catatan,
     this.packageId,
+    this.serviceItemId,
     this.vendorId,
   });
 
@@ -161,8 +163,8 @@ class ReviewBookingPage extends StatelessWidget {
 
     final date = _parseTanggal(selectedDate);
     final guests = int.tryParse(jumlahTamu.replaceAll(RegExp(r'[^0-9]'), ''));
-    if (packageId == null) {
-      return say('Paket tidak valid. Pilih dari halaman pencarian.');
+    if (packageId == null && serviceItemId == null) {
+      return say('Paket/layanan tidak valid. Pilih dari halaman pencarian.');
     }
     if (date == null) return say('Tanggal acara tidak valid.');
     if (guests == null || guests < 1) return say('Jumlah tamu tidak valid.');
@@ -174,7 +176,9 @@ class ReviewBookingPage extends StatelessWidget {
     );
     try {
       final deal = await DealService.create({
-        'packageId': packageId,
+        if (packageId != null) 'packageId': packageId,
+        if (packageId == null && serviceItemId != null)
+          'serviceItemId': serviceItemId,
         'eventDate': isoDate(date),
         'groomName': namaPria,
         'brideName': namaWanita,

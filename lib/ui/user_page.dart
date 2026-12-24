@@ -776,8 +776,7 @@ class _UserPageState extends State<UserPage> {
     _partnerController.text = partnerName ?? '';
     _locationController.text = weddingLocation ?? '';
 
-    DateTime selectedDate =
-        _rawWeddingDate ?? DateTime.now().add(const Duration(days: 180));
+    DateTime? selectedDate = _rawWeddingDate;
 
     await showDialog(
       context: context,
@@ -834,12 +833,18 @@ class _UserPageState extends State<UserPage> {
 
                       title: const Text('Tanggal Pernikahan'),
 
-                      subtitle: Text(_formatDate(selectedDate)),
+                      subtitle: Text(
+                        selectedDate == null
+                            ? 'Pilih tanggal'
+                            : _formatDate(selectedDate!),
+                      ),
 
                       onTap: () async {
                         final picked = await showDatePicker(
                           context: context,
-                          initialDate: selectedDate,
+                          initialDate:
+                              selectedDate ??
+                              DateTime.now().add(const Duration(days: 30)),
                           firstDate: DateTime(2024),
                           lastDate: DateTime(2035),
                         );
@@ -899,16 +904,16 @@ class _UserPageState extends State<UserPage> {
                     final newPartner = _partnerController.text.trim();
 
                     final newLocation = _locationController.text.trim();
+                    final pickedDate = selectedDate;
 
                     Navigator.pop(dialogContext);
 
                     try {
                       final planId = await app_session.Session.getPlanId();
 
-                      final isoDate = selectedDate
-                          .toIso8601String()
-                          .split('T')
-                          .first;
+                      final isoDate = pickedDate != null
+                          ? pickedDate.toIso8601String().split('T').first
+                          : null;
 
                       final titleValue = newPartner.isNotEmpty
                           ? newPartner
@@ -919,14 +924,14 @@ class _UserPageState extends State<UserPage> {
                           '/plans/$planId',
                           body: {
                             'title': titleValue,
-                            'weddingDate': isoDate,
+                            if (isoDate != null) 'weddingDate': isoDate,
                             if (newLocation.isNotEmpty) 'city': newLocation,
                           },
                         );
                       } else {
                         await WeddingFeatureService.saveOrUpdatePlan(
                           title: titleValue,
-                          weddingDate: selectedDate,
+                          weddingDate: pickedDate,
                           totalBudget: _totalBudget,
                         );
                       }
@@ -935,8 +940,10 @@ class _UserPageState extends State<UserPage> {
 
                       setState(() {
                         partnerName = titleValue;
-                        _rawWeddingDate = selectedDate;
-                        weddingDate = _formatDate(selectedDate);
+                        _rawWeddingDate = pickedDate;
+                        weddingDate = pickedDate != null
+                            ? _formatDate(pickedDate)
+                            : null;
 
                         if (newLocation.isNotEmpty) {
                           weddingLocation = newLocation;

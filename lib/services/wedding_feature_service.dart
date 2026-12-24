@@ -15,7 +15,7 @@ class WeddingFeatureService {
 
   static Future<Map<String, dynamic>> saveOrUpdatePlan({
     required String title,
-    required DateTime weddingDate,
+    DateTime? weddingDate, // opsional
     required double totalBudget,
     String? city,
     int? guestCount,
@@ -23,7 +23,8 @@ class WeddingFeatureService {
     final existingPlanId = await Session.getPlanId();
     final payload = {
       'title': title,
-      'weddingDate': weddingDate.toIso8601String().split('T').first,
+      if (weddingDate != null)
+        'weddingDate': weddingDate.toIso8601String().split('T').first,
       'totalBudget': totalBudget,
       if (city != null) 'city': city,
       if (guestCount != null) 'guestCount': guestCount,
@@ -50,10 +51,7 @@ class WeddingFeatureService {
   }) async {
     final data = await ApiClient.patch(
       '/users/me',
-      body: {
-        if (name != null) 'name': name,
-        if (phone != null) 'phone': phone,
-      },
+      body: {if (name != null) 'name': name, if (phone != null) 'phone': phone},
     );
     return data as Map<String, dynamic>;
   }

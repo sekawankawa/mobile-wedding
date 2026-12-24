@@ -1,13 +1,16 @@
 import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:smart_wedding_planning_system/helpers/session.dart';
 import 'package:smart_wedding_planning_system/services/api_client.dart';
 import 'package:smart_wedding_planning_system/services/auth_service.dart';
-import 'package:smart_wedding_planning_system/services/session.dart' as app_session;
+import 'package:smart_wedding_planning_system/services/session.dart'
+    as app_session;
 import 'package:smart_wedding_planning_system/services/wedding_feature_service.dart';
 import 'package:smart_wedding_planning_system/ui/login_page.dart';
 import 'package:smart_wedding_planning_system/ui/rencana/berkas_booking.dart';
 import 'package:smart_wedding_planning_system/ui/rencana_page.dart';
+
 import 'bottom_navigation.dart';
 
 class AturTanggalPage extends StatefulWidget {
@@ -28,20 +31,35 @@ class _AturTanggalPageState extends State<AturTanggalPage> {
   String _userName = 'Deka';
   DateTime _currentMonth = DateTime.now();
   DateTime _selectedDate = DateTime.now();
-  DateTime _weddingDate = DateTime.now();
+  DateTime? _weddingDate;
   bool _hasWeddingDate = false;
 
   // Data jadwal diisi dari backend.
   List<_ScheduleEvent> _events = [];
 
   final List<String> _months = const [
-    'Januari', 'Februari', 'Maret', 'April',
-    'Mei', 'Juni', 'Juli', 'Agustus',
-    'September', 'Oktober', 'November', 'Desember',
+    'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember',
   ];
 
   final List<String> _days = const [
-    'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min',
+    'Sen',
+    'Sel',
+    'Rab',
+    'Kam',
+    'Jum',
+    'Sab',
+    'Min',
   ];
 
   @override
@@ -93,17 +111,26 @@ class _AturTanggalPageState extends State<AturTanggalPage> {
       final List<dynamic> list = rawEvents is List
           ? rawEvents
           : (rawEvents is Map<String, dynamic> && rawEvents['items'] is List)
-              ? rawEvents['items']
-              : [];
+          ? rawEvents['items']
+          : [];
 
       if (mounted) {
         final loaded = list.map((item) {
           final map = item as Map<String, dynamic>;
           final title = (map['title'] ?? map['name'] ?? 'Acara').toString();
-          final category = (map['category'] ?? map['description'] ?? 'Persiapan').toString();
-          final rawDate = map['startAt'] ?? map['date'] ?? map['eventDate'] ?? map['scheduledAt'] ?? map['dueDate'];
-          final parsedDate = rawDate != null ? DateTime.tryParse(rawDate.toString())?.toLocal() : null;
-          final isWedding = map['isWedding'] == true ||
+          final category =
+              (map['category'] ?? map['description'] ?? 'Persiapan').toString();
+          final rawDate =
+              map['startAt'] ??
+              map['date'] ??
+              map['eventDate'] ??
+              map['scheduledAt'] ??
+              map['dueDate'];
+          final parsedDate = rawDate != null
+              ? DateTime.tryParse(rawDate.toString())?.toLocal()
+              : null;
+          final isWedding =
+              map['isWedding'] == true ||
               title.toLowerCase().contains('hari pernikahan');
 
           return _ScheduleEvent(
@@ -123,7 +150,7 @@ class _AturTanggalPageState extends State<AturTanggalPage> {
             _ScheduleEvent(
               title: 'Hari pernikahan',
               category: 'Akad & resepsi',
-              date: _weddingDate,
+              date: _weddingDate ?? DateTime.now(),
               time: '08.00',
               icon: Icons.favorite_border,
               isWedding: true,
@@ -146,16 +173,22 @@ class _AturTanggalPageState extends State<AturTanggalPage> {
     if (text.contains('busana') || text.contains('fitting')) {
       return Icons.checkroom_outlined;
     }
-    if (text.contains('kua') || text.contains('berkas') || text.contains('dokumen')) {
+    if (text.contains('kua') ||
+        text.contains('berkas') ||
+        text.contains('dokumen')) {
       return Icons.description_outlined;
     }
     if (text.contains('vendor') || text.contains('meeting')) {
       return Icons.groups_outlined;
     }
-    if (text.contains('foto') || text.contains('prewedding') || text.contains('video')) {
+    if (text.contains('foto') ||
+        text.contains('prewedding') ||
+        text.contains('video')) {
       return Icons.camera_alt_outlined;
     }
-    if (text.contains('katering') || text.contains('tasting') || text.contains('makan')) {
+    if (text.contains('katering') ||
+        text.contains('tasting') ||
+        text.contains('makan')) {
       return Icons.restaurant_outlined;
     }
     if (text.contains('makeup') || text.contains('rias')) {
@@ -183,19 +216,13 @@ class _AturTanggalPageState extends State<AturTanggalPage> {
 
   void _previousMonth() {
     setState(() {
-      _currentMonth = DateTime(
-        _currentMonth.year,
-        _currentMonth.month - 1,
-      );
+      _currentMonth = DateTime(_currentMonth.year, _currentMonth.month - 1);
     });
   }
 
   void _nextMonth() {
     setState(() {
-      _currentMonth = DateTime(
-        _currentMonth.year,
-        _currentMonth.month + 1,
-      );
+      _currentMonth = DateTime(_currentMonth.year, _currentMonth.month + 1);
     });
   }
 
@@ -211,14 +238,13 @@ class _AturTanggalPageState extends State<AturTanggalPage> {
   }
 
   bool _sameDate(DateTime a, DateTime b) {
-    return a.year == b.year &&
-        a.month == b.month &&
-        a.day == b.day;
+    return a.year == b.year && a.month == b.month && a.day == b.day;
   }
 
   bool _hasEvent(DateTime date) {
     return _events.any(
-      (event) => event.date != null &&
+      (event) =>
+          event.date != null &&
           _sameDate(event.date!, date) &&
           !event.isWedding,
     );
@@ -265,12 +291,10 @@ class _AturTanggalPageState extends State<AturTanggalPage> {
     setState(() {
       event.date = pickedDate;
       _selectedDate = pickedDate;
-      _currentMonth = DateTime(
-        pickedDate.year,
-        pickedDate.month,
-      );
+      _currentMonth = DateTime(pickedDate.year, pickedDate.month);
       if (event.isWedding) {
         _weddingDate = pickedDate;
+        _hasWeddingDate = true;
       }
     });
 
@@ -286,7 +310,7 @@ class _AturTanggalPageState extends State<AturTanggalPage> {
       }
       final isoDate = pickedDate.toUtc().toIso8601String();
 
-      if (event.isWedding && planId != null) {
+      if (event.isWedding) {
         await ApiClient.patch(
           '/plans/$planId',
           body: {'weddingDate': pickedDate.toIso8601String().split('T').first},
@@ -294,9 +318,7 @@ class _AturTanggalPageState extends State<AturTanggalPage> {
       } else if (event.id != null) {
         await ApiClient.patch(
           '/schedules/${event.id}',
-          body: {
-            'startAt': isoDate,
-          },
+          body: {'startAt': isoDate},
         );
       } else {
         final created = await ApiClient.post(
@@ -340,9 +362,7 @@ class _AturTanggalPageState extends State<AturTanggalPage> {
           decoration: BoxDecoration(
             color: const Color(0xCCFFFFFF),
             borderRadius: BorderRadius.circular(radius),
-            border: Border.all(
-              color: const Color(0x99FFFFFF),
-            ),
+            border: Border.all(color: const Color(0x99FFFFFF)),
           ),
           child: child,
         ),
@@ -480,19 +500,12 @@ class _AturTanggalPageState extends State<AturTanggalPage> {
       children: [
         const Text(
           'Atur Tanggal',
-          style: TextStyle(
-            fontFamily: _serif,
-            fontSize: 25,
-            color: _textDark,
-          ),
+          style: TextStyle(fontFamily: _serif, fontSize: 25, color: _textDark),
         ),
         const SizedBox(height: 3),
         Text(
           'Setiap momen menuju hari bahagiamu, $_userName.',
-          style: const TextStyle(
-            fontSize: 11,
-            color: _hint,
-          ),
+          style: const TextStyle(fontSize: 11, color: _hint),
         ),
       ],
     );
@@ -556,11 +569,7 @@ class _AturTanggalPageState extends State<AturTanggalPage> {
   }
 
   Widget _buildCalendar() {
-    final firstDay = DateTime(
-      _currentMonth.year,
-      _currentMonth.month,
-      1,
-    );
+    final firstDay = DateTime(_currentMonth.year, _currentMonth.month, 1);
 
     // Kalender dimulai dari hari Senin.
     final offset = firstDay.weekday - 1;
@@ -581,11 +590,7 @@ class _AturTanggalPageState extends State<AturTanggalPage> {
             children: [
               IconButton(
                 onPressed: _previousMonth,
-                icon: const Icon(
-                  Icons.chevron_left,
-                  color: _rose,
-                  size: 22,
-                ),
+                icon: const Icon(Icons.chevron_left, color: _rose, size: 22),
               ),
               Expanded(
                 child: Text(
@@ -600,11 +605,7 @@ class _AturTanggalPageState extends State<AturTanggalPage> {
               ),
               IconButton(
                 onPressed: _nextMonth,
-                icon: const Icon(
-                  Icons.chevron_right,
-                  color: _rose,
-                  size: 22,
-                ),
+                icon: const Icon(Icons.chevron_right, color: _rose, size: 22),
               ),
             ],
           ),
@@ -617,9 +618,7 @@ class _AturTanggalPageState extends State<AturTanggalPage> {
                     day,
                     style: TextStyle(
                       fontSize: 10,
-                      color: day == 'Sab' || day == 'Min'
-                          ? _rose
-                          : _hint,
+                      color: day == 'Sab' || day == 'Min' ? _rose : _hint,
                     ),
                   ),
                 ),
@@ -631,8 +630,7 @@ class _AturTanggalPageState extends State<AturTanggalPage> {
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: totalCells,
-            gridDelegate:
-                const SliverGridDelegateWithFixedCrossAxisCount(
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 7,
               mainAxisSpacing: 3,
               crossAxisSpacing: 2,
@@ -646,10 +644,10 @@ class _AturTanggalPageState extends State<AturTanggalPage> {
                 dayNumber,
               );
 
-              final isCurrentMonth =
-                  date.month == _currentMonth.month;
+              final isCurrentMonth = date.month == _currentMonth.month;
               final isSelected = _sameDate(date, _selectedDate);
-              final isWedding = _sameDate(date, _weddingDate);
+              final isWedding =
+                  _weddingDate != null && _sameDate(date, _weddingDate!);
               final hasEvent = _hasEvent(date);
 
               return GestureDetector(
@@ -671,8 +669,8 @@ class _AturTanggalPageState extends State<AturTanggalPage> {
                         color: isWedding
                             ? _rose
                             : isSelected
-                                ? const Color(0xFFF8E8E5)
-                                : Colors.transparent,
+                            ? const Color(0xFFF8E8E5)
+                            : Colors.transparent,
                         borderRadius: BorderRadius.circular(9),
                       ),
                       child: Text(
@@ -685,10 +683,10 @@ class _AturTanggalPageState extends State<AturTanggalPage> {
                           color: !isCurrentMonth
                               ? const Color(0xFFCFC2BF)
                               : isWedding
-                                  ? Colors.white
-                                  : date.weekday >= 6
-                                      ? _rose
-                                      : _textDark,
+                              ? Colors.white
+                              : date.weekday >= 6
+                              ? _rose
+                              : _textDark,
                         ),
                       ),
                     ),
@@ -719,10 +717,7 @@ class _AturTanggalPageState extends State<AturTanggalPage> {
             },
           ),
           const SizedBox(height: 7),
-          Divider(
-            color: _pink.withValues(alpha: 0.5),
-            height: 1,
-          ),
+          Divider(color: _pink.withValues(alpha: 0.5), height: 1),
           const SizedBox(height: 9),
           Row(
             children: [
@@ -762,9 +757,11 @@ class _AturTanggalPageState extends State<AturTanggalPage> {
 
   Widget _buildScheduledEvents() {
     final events = _scheduledEvents
-        .where((event) =>
-            event.date!.year == _currentMonth.year &&
-            event.date!.month == _currentMonth.month)
+        .where(
+          (event) =>
+              event.date!.year == _currentMonth.year &&
+              event.date!.month == _currentMonth.month,
+        )
         .toList();
 
     return Column(
@@ -783,30 +780,21 @@ class _AturTanggalPageState extends State<AturTanggalPage> {
             ),
             Text(
               '${events.length} acara',
-              style: const TextStyle(
-                fontSize: 9,
-                color: _hint,
-              ),
+              style: const TextStyle(fontSize: 9, color: _hint),
             ),
           ],
         ),
         const SizedBox(height: 9),
         _glass(
           radius: 13,
-          padding: const EdgeInsets.symmetric(
-            horizontal: 11,
-            vertical: 7,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
           child: events.isEmpty
               ? const Padding(
                   padding: EdgeInsets.all(15),
                   child: Center(
                     child: Text(
                       'Belum ada acara di bulan ini',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: _hint,
-                      ),
+                      style: TextStyle(fontSize: 11, color: _hint),
                     ),
                   ),
                 )
@@ -834,9 +822,7 @@ class _AturTanggalPageState extends State<AturTanggalPage> {
                                 date.day.toString().padLeft(2, '0'),
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: event.isWedding
-                                      ? Colors.white
-                                      : _rose,
+                                  color: event.isWedding ? Colors.white : _rose,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -909,10 +895,7 @@ class _AturTanggalPageState extends State<AturTanggalPage> {
             ),
             Text(
               '${events.length} acara',
-              style: const TextStyle(
-                fontSize: 9,
-                color: _hint,
-              ),
+              style: const TextStyle(fontSize: 9, color: _hint),
             ),
           ],
         ),
@@ -922,17 +905,10 @@ class _AturTanggalPageState extends State<AturTanggalPage> {
             padding: const EdgeInsets.only(bottom: 7),
             child: _glass(
               radius: 12,
-              padding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 9,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
               child: Row(
                 children: [
-                  Icon(
-                    event.icon,
-                    color: _rose,
-                    size: 19,
-                  ),
+                  Icon(event.icon, color: _rose, size: 19),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -949,10 +925,7 @@ class _AturTanggalPageState extends State<AturTanggalPage> {
                         const SizedBox(height: 3),
                         Text(
                           event.category,
-                          style: const TextStyle(
-                            fontSize: 9,
-                            color: _hint,
-                          ),
+                          style: const TextStyle(fontSize: 9, color: _hint),
                         ),
                       ],
                     ),
@@ -972,17 +945,10 @@ class _AturTanggalPageState extends State<AturTanggalPage> {
                         children: [
                           Text(
                             'Tentukan tanggal',
-                            style: TextStyle(
-                              fontSize: 9,
-                              color: _brown,
-                            ),
+                            style: TextStyle(fontSize: 9, color: _brown),
                           ),
                           SizedBox(width: 3),
-                          Icon(
-                            Icons.chevron_right,
-                            color: _brown,
-                            size: 14,
-                          ),
+                          Icon(Icons.chevron_right, color: _brown, size: 14),
                         ],
                       ),
                     ),
@@ -1010,19 +976,14 @@ class _AturTanggalPageState extends State<AturTanggalPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              icon,
-              size: 25,
-              color: selected ? Colors.black : _textDark,
-            ),
+            Icon(icon, size: 25, color: selected ? Colors.black : _textDark),
             const SizedBox(height: 2),
             Text(
               label,
               style: TextStyle(
                 fontSize: 10,
                 color: selected ? _textDark : _hint,
-                decoration:
-                    selected ? TextDecoration.underline : null,
+                decoration: selected ? TextDecoration.underline : null,
               ),
             ),
           ],
@@ -1037,10 +998,7 @@ class _AturTanggalPageState extends State<AturTanggalPage> {
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
         child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 10,
-            vertical: 12,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
           decoration: const BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
@@ -1054,18 +1012,13 @@ class _AturTanggalPageState extends State<AturTanggalPage> {
               _navItem(Icons.home_outlined, 'Beranda', false, () {
                 navigateToBottomTab(context, AppRoutes.home);
               }),
-              _navItem(
-                Icons.calendar_month_outlined,
-                'Rencana',
-                true,
-                () {
-                  navigateToBottomTab(
-                    context,
-                    AppRoutes.rencana,
-                    isCurrent: true,
-                  );
-                },
-              ),
+              _navItem(Icons.calendar_month_outlined, 'Rencana', true, () {
+                navigateToBottomTab(
+                  context,
+                  AppRoutes.rencana,
+                  isCurrent: true,
+                );
+              }),
               _navItem(
                 Icons.chat_bubble_outline,
                 'Chat',
@@ -1117,9 +1070,7 @@ class _AturTanggalPageState extends State<AturTanggalPage> {
                 ),
                 Expanded(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(
-                      22, 5, 22, 110,
-                    ),
+                    padding: const EdgeInsets.fromLTRB(22, 5, 22, 110),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [

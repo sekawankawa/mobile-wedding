@@ -12,6 +12,7 @@ class FormBookingPage extends StatefulWidget {
   final String packageLocation;
   final String packageCapacity;
   final String? packageId;
+  final String? serviceItemId;
   final String? vendorId;
   final VoidCallback? onNext;
 
@@ -21,6 +22,7 @@ class FormBookingPage extends StatefulWidget {
     this.packageLocation = '-',
     this.packageCapacity = '-',
     this.packageId,
+    this.serviceItemId,
     this.vendorId,
     this.onNext,
   });
@@ -523,6 +525,7 @@ class _FormBookingPageState extends State<FormBookingPage> {
                     packageLocation: widget.packageLocation,
                     packageCapacity: widget.packageCapacity,
                     packageId: widget.packageId,
+                    serviceItemId: widget.serviceItemId,
                     vendorId: widget.vendorId,
                     selectedDate: _formattedDate,
                   ),

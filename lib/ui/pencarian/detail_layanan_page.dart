@@ -10,6 +10,7 @@ import '../home/detail_chat_page.dart';
 
 class DetailLayananPage extends StatefulWidget {
   final String? packageId;
+  final String? serviceItemId;
   final String? vendorId;
   final String? packageName;
   final String? vendorName;
@@ -21,6 +22,7 @@ class DetailLayananPage extends StatefulWidget {
   const DetailLayananPage({
     super.key,
     this.packageId,
+    this.serviceItemId,
     this.vendorId,
     this.packageName,
     this.vendorName,
@@ -161,6 +163,7 @@ class _DetailLayananPageState extends State<DetailLayananPage> {
           packageLocation: location ?? '-',
           packageCapacity: capacity ?? '-',
           packageId: widget.packageId,
+          serviceItemId: widget.serviceItemId,
           vendorId: widget.vendorId,
         ),
       ),

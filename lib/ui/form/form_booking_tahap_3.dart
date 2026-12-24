@@ -1,8 +1,9 @@
-
 import 'dart:ui';
+
 import 'package:flutter/material.dart';
 
 import 'package:smart_wedding_planning_system/ui/bottom_navigation.dart';
+
 import 'review_booking_page.dart';
 
 class FormBookingTahap3 extends StatefulWidget {
@@ -15,6 +16,7 @@ class FormBookingTahap3 extends StatefulWidget {
   final String whatsapp;
   final String email;
   final String? packageId;
+  final String? serviceItemId;
   final String? vendorId;
 
   const FormBookingTahap3({
@@ -28,6 +30,7 @@ class FormBookingTahap3 extends StatefulWidget {
     required this.whatsapp,
     this.email = '-',
     this.packageId,
+    this.serviceItemId,
     this.vendorId,
   });
 
@@ -47,21 +50,19 @@ class _FormBookingTahap3State extends State<FormBookingTahap3> {
 
   final _formKey = GlobalKey<FormState>();
 
-  final TextEditingController _jumlahTamuController =
-      TextEditingController(text: '450');
+  final TextEditingController _jumlahTamuController = TextEditingController(
+    text: '450',
+  );
 
-  final TextEditingController _alamatController =
-      TextEditingController(
+  final TextEditingController _alamatController = TextEditingController(
     text: 'Jl. Mayjen Sutoyo No. 12,\nKelurahan Panggung',
   );
 
-  final TextEditingController _detailAlamatController =
-      TextEditingController(
+  final TextEditingController _detailAlamatController = TextEditingController(
     text: 'Gedung utama, pintu masuk sebelah timur',
   );
 
-  final TextEditingController _catatanController =
-      TextEditingController();
+  final TextEditingController _catatanController = TextEditingController();
 
   String _provinsi = 'Jawa Tengah';
   String _kota = 'Kota Tegal';
@@ -97,11 +98,7 @@ class _FormBookingTahap3State extends State<FormBookingTahap3> {
           errorBuilder: (_, __, ___) {
             return const Text(
               '♡ wedding+',
-              style: TextStyle(
-                fontFamily: _serif,
-                fontSize: 19,
-                color: _rose,
-              ),
+              style: TextStyle(fontFamily: _serif, fontSize: 19, color: _rose),
             );
           },
         ),
@@ -121,10 +118,7 @@ class _FormBookingTahap3State extends State<FormBookingTahap3> {
                   color: Colors.white,
                   shape: BoxShape.circle,
                   boxShadow: [
-                    BoxShadow(
-                      color: Color(0x22000000),
-                      blurRadius: 8,
-                    ),
+                    BoxShadow(color: Color(0x22000000), blurRadius: 8),
                   ],
                 ),
                 child: Stack(
@@ -160,10 +154,7 @@ class _FormBookingTahap3State extends State<FormBookingTahap3> {
                 }
               },
               itemBuilder: (context) => const [
-                PopupMenuItem(
-                  value: 'logout',
-                  child: Text('Keluar'),
-                ),
+                PopupMenuItem(value: 'logout', child: Text('Keluar')),
               ],
               child: Container(
                 height: 38,
@@ -172,10 +163,7 @@ class _FormBookingTahap3State extends State<FormBookingTahap3> {
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(22),
                   boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x22000000),
-                      blurRadius: 8,
-                    ),
+                    BoxShadow(color: Color(0x22000000), blurRadius: 8),
                   ],
                 ),
                 child: const Row(
@@ -183,18 +171,10 @@ class _FormBookingTahap3State extends State<FormBookingTahap3> {
                     CircleAvatar(
                       radius: 14,
                       backgroundColor: _pink,
-                      child: Icon(
-                        Icons.person,
-                        size: 17,
-                        color: Colors.white,
-                      ),
+                      child: Icon(Icons.person, size: 17, color: Colors.white),
                     ),
                     SizedBox(width: 3),
-                    Icon(
-                      Icons.keyboard_arrow_down,
-                      color: _dark,
-                      size: 20,
-                    ),
+                    Icon(Icons.keyboard_arrow_down, color: _dark, size: 20),
                   ],
                 ),
               ),
@@ -234,11 +214,7 @@ class _FormBookingTahap3State extends State<FormBookingTahap3> {
       children: [
         GestureDetector(
           onTap: () => Navigator.pop(context),
-          child: const Icon(
-            Icons.arrow_back,
-            size: 20,
-            color: _brown,
-          ),
+          child: const Icon(Icons.arrow_back, size: 20, color: _brown),
         ),
         const SizedBox(width: 12),
         const Column(
@@ -246,18 +222,11 @@ class _FormBookingTahap3State extends State<FormBookingTahap3> {
           children: [
             Text(
               'Form Booking',
-              style: TextStyle(
-                fontFamily: _serif,
-                fontSize: 21,
-                color: _dark,
-              ),
+              style: TextStyle(fontFamily: _serif, fontSize: 21, color: _dark),
             ),
             Text(
               'Lengkapi rencana hari bahagiamu',
-              style: TextStyle(
-                fontSize: 9,
-                color: _hint,
-              ),
+              style: TextStyle(fontSize: 9, color: _hint),
             ),
           ],
         ),
@@ -286,11 +255,7 @@ class _FormBookingTahap3State extends State<FormBookingTahap3> {
     );
   }
 
-  Widget _buildStepItem(
-    String number,
-    String title,
-    bool active,
-  ) {
+  Widget _buildStepItem(String number, String title, bool active) {
     return SizedBox(
       width: 76,
       child: Column(
@@ -318,10 +283,7 @@ class _FormBookingTahap3State extends State<FormBookingTahap3> {
             textAlign: TextAlign.center,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 8,
-              color: active ? _brown : _hint,
-            ),
+            style: TextStyle(fontSize: 8, color: active ? _brown : _hint),
           ),
         ],
       ),
@@ -360,10 +322,7 @@ class _FormBookingTahap3State extends State<FormBookingTahap3> {
           const SizedBox(height: 3),
           Text(
             '${widget.packageLocation} · Maksimal ${widget.packageCapacity}',
-            style: const TextStyle(
-              fontSize: 8,
-              color: _hint,
-            ),
+            style: const TextStyle(fontSize: 8, color: _hint),
           ),
         ],
       ),
@@ -371,10 +330,7 @@ class _FormBookingTahap3State extends State<FormBookingTahap3> {
   }
 
   // JUDUL BAGIAN
-  Widget _buildSectionTitle(
-    String title,
-    String subtitle,
-  ) {
+  Widget _buildSectionTitle(String title, String subtitle) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -387,22 +343,13 @@ class _FormBookingTahap3State extends State<FormBookingTahap3> {
           ),
         ),
         const SizedBox(height: 3),
-        Text(
-          subtitle,
-          style: const TextStyle(
-            fontSize: 9,
-            color: _hint,
-          ),
-        ),
+        Text(subtitle, style: const TextStyle(fontSize: 9, color: _hint)),
       ],
     );
   }
 
   // LABEL INPUT
-  Widget _buildLabel(
-    String title, {
-    bool required = false,
-  }) {
+  Widget _buildLabel(String title, {bool required = false}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: RichText(
@@ -443,10 +390,7 @@ class _FormBookingTahap3State extends State<FormBookingTahap3> {
           controller: controller,
           maxLines: maxLines,
           keyboardType: keyboardType,
-          style: const TextStyle(
-            fontSize: 10,
-            color: _dark,
-          ),
+          style: const TextStyle(fontSize: 10, color: _dark),
           validator: required
               ? (value) {
                   if (value == null || value.trim().isEmpty) {
@@ -457,10 +401,7 @@ class _FormBookingTahap3State extends State<FormBookingTahap3> {
               : null,
           decoration: InputDecoration(
             hintText: hintText,
-            hintStyle: const TextStyle(
-              fontSize: 9,
-              color: Color(0xFFB5A6A1),
-            ),
+            hintStyle: const TextStyle(fontSize: 9, color: Color(0xFFB5A6A1)),
             filled: true,
             fillColor: const Color(0xFFFFFBFA),
             contentPadding: const EdgeInsets.symmetric(
@@ -473,10 +414,7 @@ class _FormBookingTahap3State extends State<FormBookingTahap3> {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(9),
-              borderSide: const BorderSide(
-                color: _rose,
-                width: 1.2,
-              ),
+              borderSide: const BorderSide(color: _rose, width: 1.2),
             ),
             errorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(9),
@@ -490,13 +428,7 @@ class _FormBookingTahap3State extends State<FormBookingTahap3> {
         ),
         if (helperText != null) ...[
           const SizedBox(height: 4),
-          Text(
-            helperText,
-            style: const TextStyle(
-              fontSize: 8,
-              color: _hint,
-            ),
-          ),
+          Text(helperText, style: const TextStyle(fontSize: 8, color: _hint)),
         ],
       ],
     );
@@ -516,15 +448,8 @@ class _FormBookingTahap3State extends State<FormBookingTahap3> {
         DropdownButtonFormField<String>(
           value: value,
           isExpanded: true,
-          icon: const Icon(
-            Icons.keyboard_arrow_down,
-            color: _rose,
-            size: 18,
-          ),
-          style: const TextStyle(
-            fontSize: 10,
-            color: _dark,
-          ),
+          icon: const Icon(Icons.keyboard_arrow_down, color: _rose, size: 18),
+          style: const TextStyle(fontSize: 10, color: _dark),
           decoration: InputDecoration(
             filled: true,
             fillColor: const Color(0xFFFFFBFA),
@@ -566,18 +491,12 @@ class _FormBookingTahap3State extends State<FormBookingTahap3> {
           child: OutlinedButton.icon(
             onPressed: () => Navigator.pop(context),
             icon: const Icon(Icons.arrow_back, size: 14),
-            label: const Text(
-              'Kembali',
-              style: TextStyle(fontSize: 9),
-            ),
+            label: const Text('Kembali', style: TextStyle(fontSize: 9)),
             style: OutlinedButton.styleFrom(
               foregroundColor: _brown,
               side: const BorderSide(color: _pink),
               backgroundColor: Colors.white.withOpacity(0.8),
-              padding: const EdgeInsets.symmetric(
-                vertical: 13,
-                horizontal: 5,
-              ),
+              padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 5),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(9),
               ),
@@ -603,10 +522,7 @@ class _FormBookingTahap3State extends State<FormBookingTahap3> {
               children: [
                 Text(
                   'Selanjutnya',
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600),
                 ),
                 SizedBox(width: 5),
                 Icon(Icons.chevron_right, size: 16),
@@ -620,44 +536,41 @@ class _FormBookingTahap3State extends State<FormBookingTahap3> {
 
   // LANJUT KE REVIEW BOOKING
   void _nextToReview() {
-  if (!_formKey.currentState!.validate()) {
-    return;
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ReviewBookingPage(
+          packageName: widget.packageName,
+          packageLocation: widget.packageLocation,
+          packageCapacity: widget.packageCapacity,
+          packageId: widget.packageId,
+          serviceItemId: widget.serviceItemId,
+          vendorId: widget.vendorId,
+          selectedDate: widget.selectedDate,
+          namaPria: widget.namaPria,
+          namaWanita: widget.namaWanita,
+          whatsapp: widget.whatsapp,
+          email: widget.email,
+
+          // DATA DETAIL ACARA
+          jumlahTamu: _jumlahTamuController.text.trim(),
+          provinsi: _provinsi,
+          kota: _kota,
+          kecamatan: _kecamatan,
+          alamat: _alamatController.text.trim(),
+          detailAlamat: _detailAlamatController.text.trim(),
+          catatan: _catatanController.text.trim(),
+        ),
+      ),
+    );
   }
 
-  Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (context) => ReviewBookingPage(
-        packageName: widget.packageName,
-        packageLocation: widget.packageLocation,
-        packageCapacity: widget.packageCapacity,
-        packageId: widget.packageId,
-        vendorId: widget.vendorId,
-        selectedDate: widget.selectedDate,
-        namaPria: widget.namaPria,
-        namaWanita: widget.namaWanita,
-        whatsapp: widget.whatsapp,
-        email: widget.email,
-
-        // DATA DETAIL ACARA
-        jumlahTamu: _jumlahTamuController.text.trim(),
-        provinsi: _provinsi,
-        kota: _kota,
-        kecamatan: _kecamatan,
-        alamat: _alamatController.text.trim(),
-        detailAlamat: _detailAlamatController.text.trim(),
-        catatan: _catatanController.text.trim(),
-      ),
-    ),
-  );
-}
-
   // BOTTOM NAVIGATION TETAP SAMA
-  Widget _navItem(
-    IconData icon,
-    String label,
-    VoidCallback onTap,
-  ) {
+  Widget _navItem(IconData icon, String label, VoidCallback onTap) {
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
@@ -668,13 +581,7 @@ class _FormBookingTahap3State extends State<FormBookingTahap3> {
           children: [
             Icon(icon, size: 22, color: _hint),
             const SizedBox(height: 2),
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 9,
-                color: _hint,
-              ),
-            ),
+            Text(label, style: const TextStyle(fontSize: 9, color: _hint)),
           ],
         ),
       ),
@@ -684,10 +591,7 @@ class _FormBookingTahap3State extends State<FormBookingTahap3> {
   Widget _buildBottomNav() {
     return _glass(
       radius: 28,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: 10,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
@@ -733,10 +637,7 @@ class _FormBookingTahap3State extends State<FormBookingTahap3> {
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [
-                        Color(0xFFFCF4F0),
-                        Color(0xFFF3D6D0),
-                      ],
+                      colors: [Color(0xFFFCF4F0), Color(0xFFF3D6D0)],
                     ),
                   ),
                 );
@@ -755,12 +656,7 @@ class _FormBookingTahap3State extends State<FormBookingTahap3> {
 
                 Expanded(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(
-                      20,
-                      4,
-                      20,
-                      100,
-                    ),
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 100),
                     child: Form(
                       key: _formKey,
                       child: Column(
@@ -793,10 +689,7 @@ class _FormBookingTahap3State extends State<FormBookingTahap3> {
                           const SizedBox(height: 17),
 
                           // ALAMAT ACARA
-                          _buildSectionTitle(
-                            'Alamat lengkap acara',
-                            '',
-                          ),
+                          _buildSectionTitle('Alamat lengkap acara', ''),
                           const SizedBox(height: 12),
 
                           _buildDropdown(
@@ -872,10 +765,8 @@ class _FormBookingTahap3State extends State<FormBookingTahap3> {
                             label: 'Catatan tambahan (opsional)',
                             controller: _catatanController,
                             maxLines: 3,
-                            hintText:
-                                'Tambahkan kebutuhan khusus untuk acara',
-                            helperText:
-                                'Selanjutnya tinjau pemesanan.',
+                            hintText: 'Tambahkan kebutuhan khusus untuk acara',
+                            helperText: 'Selanjutnya tinjau pemesanan.',
                           ),
                           const SizedBox(height: 15),
 

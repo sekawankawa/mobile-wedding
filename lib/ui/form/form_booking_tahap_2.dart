@@ -1,5 +1,5 @@
-
 import 'dart:ui';
+
 import 'package:flutter/material.dart';
 
 import '../bottom_navigation.dart';
@@ -11,6 +11,7 @@ class FormBookingTahap2 extends StatefulWidget {
   final String packageCapacity;
   final String selectedDate;
   final String? packageId;
+  final String? serviceItemId;
   final String? vendorId;
 
   const FormBookingTahap2({
@@ -20,6 +21,7 @@ class FormBookingTahap2 extends StatefulWidget {
     this.packageCapacity = '-',
     this.selectedDate = '-',
     this.packageId,
+    this.serviceItemId,
     this.vendorId,
   });
 
@@ -74,11 +76,7 @@ class _FormBookingTahap2State extends State<FormBookingTahap2> {
           errorBuilder: (_, __, ___) {
             return const Text(
               '♡ wedding+',
-              style: TextStyle(
-                fontFamily: _serif,
-                fontSize: 19,
-                color: _rose,
-              ),
+              style: TextStyle(fontFamily: _serif, fontSize: 19, color: _rose),
             );
           },
         ),
@@ -98,10 +96,7 @@ class _FormBookingTahap2State extends State<FormBookingTahap2> {
                   color: Colors.white,
                   shape: BoxShape.circle,
                   boxShadow: [
-                    BoxShadow(
-                      color: Color(0x22000000),
-                      blurRadius: 8,
-                    ),
+                    BoxShadow(color: Color(0x22000000), blurRadius: 8),
                   ],
                 ),
                 child: Stack(
@@ -137,10 +132,7 @@ class _FormBookingTahap2State extends State<FormBookingTahap2> {
                 }
               },
               itemBuilder: (context) => const [
-                PopupMenuItem(
-                  value: 'logout',
-                  child: Text('Keluar'),
-                ),
+                PopupMenuItem(value: 'logout', child: Text('Keluar')),
               ],
               child: Container(
                 height: 38,
@@ -149,10 +141,7 @@ class _FormBookingTahap2State extends State<FormBookingTahap2> {
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(22),
                   boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x22000000),
-                      blurRadius: 8,
-                    ),
+                    BoxShadow(color: Color(0x22000000), blurRadius: 8),
                   ],
                 ),
                 child: const Row(
@@ -160,18 +149,10 @@ class _FormBookingTahap2State extends State<FormBookingTahap2> {
                     CircleAvatar(
                       radius: 14,
                       backgroundColor: _pink,
-                      child: Icon(
-                        Icons.person,
-                        size: 17,
-                        color: Colors.white,
-                      ),
+                      child: Icon(Icons.person, size: 17, color: Colors.white),
                     ),
                     SizedBox(width: 3),
-                    Icon(
-                      Icons.keyboard_arrow_down,
-                      color: _dark,
-                      size: 20,
-                    ),
+                    Icon(Icons.keyboard_arrow_down, color: _dark, size: 20),
                   ],
                 ),
               ),
@@ -212,11 +193,7 @@ class _FormBookingTahap2State extends State<FormBookingTahap2> {
       children: [
         GestureDetector(
           onTap: () => Navigator.pop(context),
-          child: const Icon(
-            Icons.arrow_back,
-            size: 20,
-            color: _brown,
-          ),
+          child: const Icon(Icons.arrow_back, size: 20, color: _brown),
         ),
         const SizedBox(width: 12),
         const Column(
@@ -224,18 +201,11 @@ class _FormBookingTahap2State extends State<FormBookingTahap2> {
           children: [
             Text(
               'Form Booking',
-              style: TextStyle(
-                fontFamily: _serif,
-                fontSize: 21,
-                color: _dark,
-              ),
+              style: TextStyle(fontFamily: _serif, fontSize: 21, color: _dark),
             ),
             Text(
               'Lengkapi rencana hari bahagiamu',
-              style: TextStyle(
-                fontSize: 9,
-                color: _hint,
-              ),
+              style: TextStyle(fontSize: 9, color: _hint),
             ),
           ],
         ),
@@ -296,10 +266,7 @@ class _FormBookingTahap2State extends State<FormBookingTahap2> {
             textAlign: TextAlign.center,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 8,
-              color: active ? _brown : _hint,
-            ),
+            style: TextStyle(fontSize: 8, color: active ? _brown : _hint),
           ),
         ],
       ),
@@ -310,10 +277,7 @@ class _FormBookingTahap2State extends State<FormBookingTahap2> {
   Widget _buildPackageSummary() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: 10,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: Colors.white.withOpacity(0.88),
         borderRadius: BorderRadius.circular(13),
@@ -348,18 +312,12 @@ class _FormBookingTahap2State extends State<FormBookingTahap2> {
           const SizedBox(height: 3),
           Text(
             '${widget.packageLocation} · ${widget.packageCapacity}',
-            style: const TextStyle(
-              fontSize: 8,
-              color: _hint,
-            ),
+            style: const TextStyle(fontSize: 8, color: _hint),
           ),
           const SizedBox(height: 3),
           Text(
             'Tanggal acara: ${widget.selectedDate}',
-            style: const TextStyle(
-              fontSize: 8,
-              color: _hint,
-            ),
+            style: const TextStyle(fontSize: 8, color: _hint),
           ),
         ],
       ),
@@ -393,15 +351,8 @@ class _FormBookingTahap2State extends State<FormBookingTahap2> {
           validator: validator,
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: const TextStyle(
-              color: _hint,
-              fontSize: 10,
-            ),
-            prefixIcon: Icon(
-              icon,
-              color: _brown,
-              size: 18,
-            ),
+            hintStyle: const TextStyle(color: _hint, fontSize: 10),
+            prefixIcon: Icon(icon, color: _brown, size: 18),
             filled: true,
             fillColor: const Color(0xFFFFFAF8),
             contentPadding: const EdgeInsets.symmetric(
@@ -418,10 +369,7 @@ class _FormBookingTahap2State extends State<FormBookingTahap2> {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(9),
-              borderSide: const BorderSide(
-                color: _rose,
-                width: 1.5,
-              ),
+              borderSide: const BorderSide(color: _rose, width: 1.5),
             ),
             errorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(9),
@@ -446,18 +394,12 @@ class _FormBookingTahap2State extends State<FormBookingTahap2> {
           child: OutlinedButton.icon(
             onPressed: () => Navigator.pop(context),
             icon: const Icon(Icons.arrow_back, size: 14),
-            label: const Text(
-              'Kembali',
-              style: TextStyle(fontSize: 9),
-            ),
+            label: const Text('Kembali', style: TextStyle(fontSize: 9)),
             style: OutlinedButton.styleFrom(
               foregroundColor: _brown,
               side: const BorderSide(color: _pink),
               backgroundColor: Colors.white.withOpacity(0.8),
-              padding: const EdgeInsets.symmetric(
-                vertical: 13,
-                horizontal: 5,
-              ),
+              padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 5),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(9),
               ),
@@ -483,10 +425,7 @@ class _FormBookingTahap2State extends State<FormBookingTahap2> {
               children: [
                 Text(
                   'Selanjutnya',
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600),
                 ),
                 SizedBox(width: 6),
                 Icon(Icons.chevron_right, size: 15),
@@ -510,6 +449,7 @@ class _FormBookingTahap2State extends State<FormBookingTahap2> {
           packageLocation: widget.packageLocation,
           packageCapacity: widget.packageCapacity,
           packageId: widget.packageId,
+          serviceItemId: widget.serviceItemId,
           vendorId: widget.vendorId,
           selectedDate: widget.selectedDate,
           namaPria: _namaPriaController.text.trim(),
@@ -522,11 +462,7 @@ class _FormBookingTahap2State extends State<FormBookingTahap2> {
   }
 
   // BOTTOM NAVIGATION SAMA DENGAN FORM 1
-  Widget _navItem(
-    IconData icon,
-    String label,
-    VoidCallback onTap,
-  ) {
+  Widget _navItem(IconData icon, String label, VoidCallback onTap) {
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
@@ -537,13 +473,7 @@ class _FormBookingTahap2State extends State<FormBookingTahap2> {
           children: [
             Icon(icon, size: 22, color: _hint),
             const SizedBox(height: 2),
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 9,
-                color: _hint,
-              ),
-            ),
+            Text(label, style: const TextStyle(fontSize: 9, color: _hint)),
           ],
         ),
       ),
@@ -553,10 +483,7 @@ class _FormBookingTahap2State extends State<FormBookingTahap2> {
   Widget _buildBottomNav() {
     return _glass(
       radius: 28,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: 10,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
@@ -601,10 +528,7 @@ class _FormBookingTahap2State extends State<FormBookingTahap2> {
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [
-                        Color(0xFFFCF4F0),
-                        Color(0xFFF3D6D0),
-                      ],
+                      colors: [Color(0xFFFCF4F0), Color(0xFFF3D6D0)],
                     ),
                   ),
                 );
@@ -642,10 +566,7 @@ class _FormBookingTahap2State extends State<FormBookingTahap2> {
                         const SizedBox(height: 4),
                         const Text(
                           'Lengkapi informasi calon pengantin untuk proses booking.',
-                          style: TextStyle(
-                            fontSize: 9,
-                            color: _hint,
-                          ),
+                          style: TextStyle(fontSize: 9, color: _hint),
                         ),
                         const SizedBox(height: 15),
 

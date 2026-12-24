@@ -6,6 +6,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../helpers/session.dart';
 import '../services/api_client.dart';
 import '../services/auth_service.dart';
+import 'forgot_password_page.dart';
 import 'home/home_page.dart';
 import 'register_page.dart';
 import 'vendor/vendor_home_page.dart';
@@ -281,9 +282,14 @@ class _LoginPageState extends State<LoginPage> {
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton(
-                      onPressed: () {
-                        // TODO: halaman lupa password
-                      },
+                      onPressed: _isLoading
+                          ? null
+                          : () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const ForgotPasswordPage(),
+                              ),
+                            ),
                       style: TextButton.styleFrom(
                         padding: const EdgeInsets.symmetric(horizontal: 4),
                         minimumSize: const Size(0, 32),

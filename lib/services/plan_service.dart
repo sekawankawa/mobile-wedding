@@ -38,11 +38,35 @@ class PlanService {
     return pid;
   }
 
+  static Future<String> ensurePlanId() async {
+    final cached = await Session.getPlanId();
+    if (cached != null && cached.isNotEmpty) return cached;
+    final cur = await current();
+    if (cur != null) return '${cur['id']}';
+    final res = await ApiClient.post(
+      '/plans',
+      body: {'title': 'Rencana Pernikahan'},
+    );
+    final pid = '${asMap(res)['id']}';
+    await Session.savePlanId(pid);
+    return pid;
+  }
+
   static Future<List<Map<String, dynamic>>> matchesRaw(
     String planId, {
     int limit = 10,
-  }) async =>
-      asList(await ApiClient.get('/plans/$planId/matches?limit=$limit'));
+    String type = 'package', // 'package' | 'item'
+    int? minScore,
+    bool ignoreBudget = false,
+  }) async {
+    final q = <String>[
+      'limit=$limit',
+      'type=$type',
+      if (minScore != null) 'minScore=$minScore',
+      if (ignoreBudget) 'ignoreBudget=true',
+    ].join('&');
+    return asList(await ApiClient.get('/plans/$planId/matches?$q'));
+  }
 
   static Future<List<MatchedPackage>> matches(
     String planId, {

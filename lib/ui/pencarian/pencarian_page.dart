@@ -1,68 +1,11 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../services/api_client.dart';
-import '../../services/plan_service.dart';
 import '../bottom_navigation.dart';
 import 'detail_layanan_page.dart';
 import 'package_recommendation_service.dart';
-
-/// Formatter nominal rupiah dengan pemisah ribuan titik (contoh: 50.000.000).
-class _RupiahInputFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
-    if (digits.isEmpty) {
-      return const TextEditingValue(text: '');
-    }
-
-    final normalized = digits.replaceFirst(RegExp(r'^0+(?=\d)'), '');
-    final formatted = _formatDigitsWithDots(normalized);
-
-    final digitsBeforeCursor = newValue.text
-        .substring(0, newValue.selection.end.clamp(0, newValue.text.length))
-        .replaceAll(RegExp(r'[^0-9]'), '')
-        .length;
-
-    int cursorOffset = formatted.length;
-    if (digitsBeforeCursor == 0) {
-      cursorOffset = 0;
-    } else {
-      int seenDigits = 0;
-      for (int i = 0; i < formatted.length; i++) {
-        if (formatted[i] != '.') {
-          seenDigits++;
-          if (seenDigits >= digitsBeforeCursor) {
-            cursorOffset = i + 1;
-            break;
-          }
-        }
-      }
-    }
-
-    return TextEditingValue(
-      text: formatted,
-      selection: TextSelection.collapsed(offset: cursorOffset),
-    );
-  }
-
-  static String _formatDigitsWithDots(String digits) {
-    final buffer = StringBuffer();
-    for (int i = 0; i < digits.length; i++) {
-      buffer.write(digits[i]);
-      final remaining = digits.length - i - 1;
-      if (remaining > 0 && remaining % 3 == 0) {
-        buffer.write('.');
-      }
-    }
-    return buffer.toString();
-  }
-}
 
 class PencarianPage extends StatefulWidget {
   const PencarianPage({super.key});
@@ -78,121 +21,42 @@ class _PencarianPageState extends State<PencarianPage> {
   static const Color _brown = Color(0xFF8A5A55);
   static const Color _hint = Color(0xFF9A8F8D);
   static const Color _fieldFill = Color(0xFFFDF8F7);
-  static const Color _borderColor = Color(0xFFECD8D4);
   static const String _serif = 'PlayfairDisplay';
 
-  static const List<String> _themes = [
-    'Modern',
-    'Minimalis',
-    'Tradisional',
-    'Rustic',
-    'Classic',
-    'Outdoor',
-  ];
-
-  static const List<String> _venues = [
-    'Rumah',
-    'Gedung',
-    'Hotel',
-    'Outdoor',
-    'Hybrid',
-  ];
-
-  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
-  final TextEditingController _budgetController = TextEditingController();
-  final TextEditingController _guestController = TextEditingController();
-  final TextEditingController _notesController = TextEditingController();
-  final PackageRecommendationService _recommendationService =
+  final PackageRecommendationService _service =
       const PackageRecommendationService();
 
-  String? _selectedTheme;
-  String? _selectedVenue;
-  AutovalidateMode _autoValidateMode = AutovalidateMode.disabled;
-
   final bool _hasNotification = true;
-  bool _isLoadingPackages = false;
-  bool _hasSearched = false;
+  bool _loading = true;
+  String? _error;
+  BrowseResult? _data;
+  String _mode = 'package'; // 'package' | 'item'
 
-  List<WeddingPackage> _packages = [];
-
-  int get _budget {
-    final value = _budgetController.text.replaceAll(RegExp(r'[^0-9]'), '');
-    return int.tryParse(value) ?? 0;
-  }
-
-  int get _guestCount {
-    final value = _guestController.text.replaceAll(RegExp(r'[^0-9]'), '');
-    return int.tryParse(value) ?? 0;
-  }
+  int get _budget => _data?.budget ?? 0;
+  List<WeddingPackage> get _packages => _data?.allPackages ?? const [];
+  List<MatchedItem> get _items => _data?.allItems ?? const [];
 
   @override
   void initState() {
     super.initState();
-    _prefillFromPlan();
+    _load();
   }
 
-  Future<void> _prefillFromPlan() async {
-    try {
-      final p = await PlanService.current();
-      if (p == null || !mounted) return;
-      final budget = num.tryParse('${p['totalBudget']}') ?? 0;
-      final guests = int.tryParse('${p['guestCount']}') ?? 0;
-      setState(() {
-        if (budget > 0) {
-          _budgetController.text = _RupiahInputFormatter._formatDigitsWithDots(
-            budget.round().toString(),
-          );
-        }
-        if (guests > 0) _guestController.text = '$guests';
-        final v = p['venueType']?.toString();
-        if (_venues.contains(v)) _selectedVenue = v;
-        final t = p['dreamTheme']?.toString();
-        if (_themes.contains(t)) _selectedTheme = t;
-        _notesController.text = p['dreamNotes']?.toString() ?? '';
-      });
-    } catch (_) {}
-  }
-
-  Future<void> _onSearchPressed() async {
-    FocusScope.of(context).unfocus();
+  Future<void> _load() async {
     setState(() {
-      _autoValidateMode = AutovalidateMode.onUserInteraction;
+      _loading = true;
+      _error = null;
     });
-
-    final isValid = _formKey.currentState?.validate() ?? false;
-    if (!isValid) {
-      _showMessage('Mohon lengkapi semua kriteria pencarian dengan benar.');
-      return;
-    }
-
-    if (_isLoadingPackages) return;
-    setState(() => _isLoadingPackages = true);
-
     try {
-      final criteria = PackageSearchCriteria(
-        budget: _budget,
-        theme: _selectedTheme!,
-        guestCount: _guestCount,
-        venue: _selectedVenue!,
-        notes: _notesController.text.trim(),
-      );
-      final result = await _recommendationService.searchRecommendations(
-        criteria,
-      );
-
+      final data = await _service.load();
       if (!mounted) return;
-      setState(() {
-        _packages = result;
-        _hasSearched = true;
-      });
+      setState(() => _data = data);
     } on ApiException catch (e) {
-      if (mounted) _showMessage(e.message);
+      if (mounted) setState(() => _error = e.message);
     } catch (_) {
-      if (mounted) _showMessage('Gagal memuat rekomendasi paket.');
+      if (mounted) setState(() => _error = 'Gagal memuat paket & layanan.');
     } finally {
-      if (mounted) {
-        setState(() => _isLoadingPackages = false);
-      }
+      if (mounted) setState(() => _loading = false);
     }
   }
 
@@ -360,279 +224,6 @@ class _PencarianPageState extends State<PencarianPage> {
     );
   }
 
-  InputDecoration _inputDecoration({
-    required String hintText,
-    required IconData prefixIcon,
-    String? prefixText,
-    String? suffixText,
-  }) {
-    return InputDecoration(
-      filled: true,
-      fillColor: _fieldFill,
-      hintText: hintText,
-      hintStyle: const TextStyle(color: _hint, fontSize: 12),
-      prefixIcon: Icon(prefixIcon, color: _rose, size: 18),
-      prefixText: prefixText,
-      prefixStyle: const TextStyle(
-        color: _brown,
-        fontSize: 13,
-        fontWeight: FontWeight.w600,
-      ),
-      suffixText: suffixText,
-      suffixStyle: const TextStyle(color: _hint, fontSize: 12),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: _borderColor),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: _borderColor),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: _rose, width: 1.4),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFC94A4A)),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFC94A4A), width: 1.4),
-      ),
-      errorStyle: const TextStyle(fontSize: 11, color: Color(0xFFC94A4A)),
-    );
-  }
-
-  Widget _fieldLabel(String label) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Text(
-        label,
-        style: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: _brown,
-        ),
-      ),
-    );
-  }
-
-  // Form pencarian layanan (4 kriteria + catatan opsional + tombol Cari Rekomendasi Paket).
-  Widget _buildSearchForm() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.94),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.white),
-        boxShadow: [
-          BoxShadow(
-            color: _brown.withValues(alpha: 0.08),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Form(
-        key: _formKey,
-        autovalidateMode: _autoValidateMode,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _fieldLabel('Anggaran'),
-            TextFormField(
-              key: const ValueKey('budget_field'),
-              controller: _budgetController,
-              keyboardType: TextInputType.number,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                _RupiahInputFormatter(),
-              ],
-              style: const TextStyle(
-                color: _textDark,
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-              ),
-              decoration: _inputDecoration(
-                hintText: 'Contoh: 50.000.000',
-                prefixIcon: Icons.account_balance_wallet_outlined,
-                prefixText: 'Rp ',
-              ),
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Anggaran wajib diisi';
-                }
-                if (_budget <= 0) {
-                  return 'Nominal anggaran harus lebih dari 0';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 12),
-            _fieldLabel('Tema Pernikahan'),
-            DropdownButtonFormField<String>(
-              key: const ValueKey('theme_dropdown'),
-              initialValue: _selectedTheme,
-              isExpanded: true,
-              icon: const Icon(Icons.keyboard_arrow_down, color: _brown),
-              style: const TextStyle(
-                color: _textDark,
-                fontSize: 13,
-                fontFamily: 'Montserrat',
-                fontWeight: FontWeight.w500,
-              ),
-              dropdownColor: Colors.white,
-              decoration: _inputDecoration(
-                hintText: 'Pilih tema pernikahan',
-                prefixIcon: Icons.auto_awesome_outlined,
-              ),
-              items: _themes
-                  .map(
-                    (theme) => DropdownMenuItem<String>(
-                      value: theme,
-                      child: Text(theme),
-                    ),
-                  )
-                  .toList(),
-              onChanged: (value) {
-                setState(() {
-                  _selectedTheme = value;
-                });
-              },
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Tema pernikahan wajib dipilih';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 12),
-            _fieldLabel('Jumlah Tamu'),
-            TextFormField(
-              key: const ValueKey('guest_field'),
-              controller: _guestController,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              style: const TextStyle(
-                color: _textDark,
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-              ),
-              decoration: _inputDecoration(
-                hintText: 'Contoh: 150',
-                prefixIcon: Icons.people_outline,
-                suffixText: 'tamu',
-              ),
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Jumlah tamu wajib diisi';
-                }
-                final parsed = int.tryParse(value.trim());
-                if (parsed == null || parsed <= 0) {
-                  return 'Jumlah tamu harus angka positif';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 12),
-            _fieldLabel('Venue'),
-            DropdownButtonFormField<String>(
-              key: const ValueKey('venue_dropdown'),
-              initialValue: _selectedVenue,
-              isExpanded: true,
-              icon: const Icon(Icons.keyboard_arrow_down, color: _brown),
-              style: const TextStyle(
-                color: _textDark,
-                fontSize: 13,
-                fontFamily: 'Montserrat',
-                fontWeight: FontWeight.w500,
-              ),
-              dropdownColor: Colors.white,
-              decoration: _inputDecoration(
-                hintText: 'Pilih venue',
-                prefixIcon: Icons.location_city_outlined,
-              ),
-              items: _venues
-                  .map(
-                    (venue) => DropdownMenuItem<String>(
-                      value: venue,
-                      child: Text(venue),
-                    ),
-                  )
-                  .toList(),
-              onChanged: (value) {
-                setState(() {
-                  _selectedVenue = value;
-                });
-              },
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Venue wajib dipilih';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 12),
-            _fieldLabel('Catatan (opsional)'),
-            TextFormField(
-              controller: _notesController,
-              maxLines: 2,
-              maxLength: 1000,
-              style: const TextStyle(
-                color: _textDark,
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-              ),
-              decoration: _inputDecoration(
-                hintText: 'Hal lain yang kamu impikan',
-                prefixIcon: Icons.edit_note_outlined,
-              ),
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              height: 46,
-              child: ElevatedButton.icon(
-                key: const ValueKey('search_recommendations_button'),
-                onPressed: _isLoadingPackages ? null : _onSearchPressed,
-                icon: _isLoadingPackages
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Icon(Icons.search, size: 18),
-                label: Text(
-                  _isLoadingPackages
-                      ? 'Mencari Paket...'
-                      : 'Cari Rekomendasi Paket',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _rose,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildTag(String text, {IconData? icon}) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -683,7 +274,7 @@ class _PencarianPageState extends State<PencarianPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (package.matchScore > 0) ...[
+            if (package.isAiPick) ...[
               Row(
                 children: [
                   Container(
@@ -744,6 +335,7 @@ class _PencarianPageState extends State<PencarianPage> {
                 _buildTag(package.theme, icon: Icons.auto_awesome_outlined),
                 _buildTag(package.venue, icon: Icons.location_city_outlined),
                 _buildTag(package.capacityLabel, icon: Icons.people_outline),
+                if (_budget > 0 && package.price > _budget) _overBudgetTag(),
               ],
             ),
             const SizedBox(height: 10),
@@ -872,6 +464,299 @@ class _PencarianPageState extends State<PencarianPage> {
     );
   }
 
+  Widget _sectionTitle(String text, {IconData? icon}) => Row(
+    children: [
+      if (icon != null) ...[
+        Icon(icon, size: 16, color: _rose),
+        const SizedBox(width: 6),
+      ],
+      Text(
+        text,
+        style: const TextStyle(fontFamily: _serif, fontSize: 15, color: _brown),
+      ),
+    ],
+  );
+
+  Widget _subTitle(String text) => Padding(
+    padding: const EdgeInsets.only(bottom: 8, top: 4),
+    child: Text(
+      text,
+      style: const TextStyle(
+        fontSize: 11.5,
+        fontWeight: FontWeight.w600,
+        color: _hint,
+      ),
+    ),
+  );
+
+  Widget _buildDreamPrompt() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.94),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        children: [
+          const Icon(Icons.auto_awesome, color: _rose, size: 28),
+          const SizedBox(height: 8),
+          const Text(
+            'Isi impian pernikahanmu dulu',
+            style: TextStyle(
+              fontFamily: _serif,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: _textDark,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Isi anggaran, tema, jumlah tamu, dan venue di halaman Rencana agar AI bisa merekomendasikan paket yang cocok.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 11.5, height: 1.4, color: _hint),
+          ),
+          const SizedBox(height: 12),
+          ElevatedButton(
+            onPressed: () => navigateToBottomTab(context, AppRoutes.rencana),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _rose,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            child: const Text(
+              'Ke Halaman Rencana',
+              style: TextStyle(fontSize: 12),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildModeToggle() {
+    Widget chip(String value, String label) {
+      final selected = _mode == value;
+      return Expanded(
+        child: GestureDetector(
+          onTap: () => setState(() => _mode = value),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration: BoxDecoration(
+              color: selected ? _rose : Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFF3E4E0)),
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: selected ? Colors.white : _textDark,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        children: [
+          chip('package', 'Paket (${_packages.length})'),
+          const SizedBox(width: 8),
+          chip('item', 'Layanan Satuan (${_items.length})'),
+        ],
+      ),
+    );
+  }
+
+  Widget _overBudgetTag() => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    decoration: BoxDecoration(
+      color: const Color(0xFFFFF1D6),
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: const Text(
+      'Di atas anggaran',
+      style: TextStyle(fontSize: 9, color: Color(0xFFB7791F)),
+    ),
+  );
+
+  Widget _buildItemCard(MatchedItem item) {
+    final over = _budget > 0 && item.price > _budget;
+    return GestureDetector(
+      onTap: () => _openDetailItem(item),
+      child: Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFF3E4E0)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (item.isAiPick) ...[
+              Row(
+                children: [
+                  const Icon(Icons.auto_awesome, size: 11, color: _rose),
+                  const SizedBox(width: 3),
+                  Text(
+                    item.aiLabel,
+                    style: const TextStyle(fontSize: 9, color: _rose),
+                  ),
+                  const Spacer(),
+                  Text(
+                    '${item.matchScore}% cocok',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: _rose,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+            ],
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                _buildTag(item.category, icon: Icons.category_outlined),
+                _buildTag(item.location, icon: Icons.place_outlined),
+                if (over) _overBudgetTag(),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              item.name,
+              style: const TextStyle(
+                fontFamily: _serif,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: _textDark,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              item.vendorName,
+              style: const TextStyle(fontSize: 11.5, color: _hint),
+            ),
+            if (item.description.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                item.description,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11.5, color: _hint),
+              ),
+            ],
+            const SizedBox(height: 8),
+            Text(
+              '${_formatRupiah(item.price)}'
+              '${item.unit.isNotEmpty ? ' / ${item.unit}' : ''}',
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: _rose,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openDetailItem(MatchedItem item) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => DetailLayananPage(
+          serviceItemId: item.id,
+          vendorId: item.vendorId,
+          packageName: item.name,
+          vendorName: item.vendorName,
+          location: item.location,
+          description: item.description,
+          price: item.price,
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _buildBody() {
+    if (_loading) {
+      return const [
+        Padding(
+          padding: EdgeInsets.symmetric(vertical: 48),
+          child: Center(child: CircularProgressIndicator(color: _rose)),
+        ),
+      ];
+    }
+    if (_error != null) {
+      return [
+        _buildEmptyOrInitialState(
+          icon: Icons.wifi_off_outlined,
+          title: 'Gagal memuat',
+          subtitle: _error!,
+        ),
+        Center(
+          child: TextButton(onPressed: _load, child: const Text('Coba lagi')),
+        ),
+      ];
+    }
+
+    final d = _data!;
+    final allEmpty = _mode == 'item' ? _items.isEmpty : _packages.isEmpty;
+
+    return [
+      _sectionTitle('Rekomendasi by AI', icon: Icons.auto_awesome),
+      const SizedBox(height: 10),
+      if (!d.hasDream)
+        _buildDreamPrompt()
+      else if (d.aiPackages.isEmpty && d.aiItems.isEmpty)
+        _buildEmptyOrInitialState(
+          icon: Icons.search_off_outlined,
+          title: 'Belum ada yang cocok',
+          subtitle: 'Belum ada paket atau layanan yang pas dengan impianmu. Coba ubah anggaran atau tema di halaman Rencana.',
+        )
+      else ...[
+        if (d.aiPackages.isNotEmpty) ...[
+          _subTitle('Paket untukmu'),
+          ...d.aiPackages.map(_buildPackageCard),
+        ],
+        if (d.aiItems.isNotEmpty) ...[
+          _subTitle('Layanan satuan untukmu'),
+          ...d.aiItems.map(_buildItemCard),
+        ],
+      ],
+      const SizedBox(height: 20),
+      _sectionTitle('Semua Paket & Layanan'),
+      const SizedBox(height: 10),
+      _buildModeToggle(),
+      if (allEmpty)
+        _buildEmptyOrInitialState(
+          icon: Icons.inventory_2_outlined,
+          title: _mode == 'item'
+              ? 'Belum ada layanan satuan'
+              : 'Belum ada paket',
+          subtitle: 'Vendor belum menambahkan data di kategori ini.',
+        )
+      else if (_mode == 'item')
+        ..._items.map(_buildItemCard)
+      else
+        ..._packages.map(_buildPackageCard),
+    ];
+  }
+
   Widget _buildEmptyOrInitialState({
     required IconData icon,
     required String title,
@@ -908,27 +793,6 @@ class _PencarianPageState extends State<PencarianPage> {
         ],
       ),
     );
-  }
-
-  // Daftar rekomendasi.
-  Widget _buildRecommendations() {
-    if (!_hasSearched) {
-      return _buildEmptyOrInitialState(
-        icon: Icons.manage_search_outlined,
-        title: 'Siap Mencari Paket Pernikahan',
-        subtitle: 'Masukkan anggaran, pilih tema, jumlah tamu, dan venue lalu tekan "Cari Rekomendasi Paket".',
-      );
-    }
-
-    if (_packages.isEmpty) {
-      return _buildEmptyOrInitialState(
-        icon: Icons.inventory_2_outlined,
-        title: 'Belum ada paket yang sesuai',
-        subtitle: 'Tidak ditemukan paket untuk kombinasi anggaran, tema, jumlah tamu, dan venue tersebut. Coba sesuaikan kriteria pencarian Anda.',
-      );
-    }
-
-    return Column(children: _packages.map(_buildPackageCard).toList());
   }
 
   // Navigasi bawah.
@@ -984,14 +848,6 @@ class _PencarianPageState extends State<PencarianPage> {
         ],
       ),
     );
-  }
-
-  @override
-  void dispose() {
-    _budgetController.dispose();
-    _guestController.dispose();
-    _notesController.dispose();
-    super.dispose();
   }
 
   @override
@@ -1057,7 +913,7 @@ class _PencarianPageState extends State<PencarianPage> {
                                     ),
                                   ),
                                   Text(
-                                    'Cari rekomendasi paket sesuai rencana pernikahanmu',
+                                    'Rekomendasi AI dan semua paket & layanan',
                                     style: TextStyle(
                                       fontSize: 10,
                                       color: _hint,
@@ -1069,27 +925,7 @@ class _PencarianPageState extends State<PencarianPage> {
                           ],
                         ),
                         const SizedBox(height: 18),
-                        _buildSearchForm(),
-                        const SizedBox(height: 20),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                _hasSearched
-                                    ? 'Hasil Rekomendasi (${_packages.length})'
-                                    : 'Hasil Rekomendasi',
-                                style: const TextStyle(
-                                  fontFamily: _serif,
-                                  fontSize: 15,
-                                  color: _brown,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        _buildRecommendations(),
+                        ..._buildBody(),
                       ],
                     ),
                   ),
