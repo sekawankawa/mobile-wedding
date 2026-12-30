@@ -104,13 +104,15 @@ class _PembayaranBookingPageState extends State<PembayaranBookingPage> {
 
   // NOTIFIKASI
   void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: _brown,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: _brown,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
   }
 
   // HEADER
@@ -471,7 +473,7 @@ class _PembayaranBookingPageState extends State<PembayaranBookingPage> {
 
           Text(
             _bankName,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 9,
               fontWeight: FontWeight.bold,
               color: _dark,
@@ -503,9 +505,7 @@ class _PembayaranBookingPageState extends State<PembayaranBookingPage> {
 
               OutlinedButton.icon(
                 onPressed: () async {
-                  await Clipboard.setData(
-                    ClipboardData(text: _accountNumber),
-                  );
+                  await Clipboard.setData(ClipboardData(text: _accountNumber));
 
                   if (mounted) {
                     _showMessage('Nomor rekening berhasil disalin');
@@ -535,7 +535,7 @@ class _PembayaranBookingPageState extends State<PembayaranBookingPage> {
 
           Text(
             _accountHolder,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 9,
               color: _dark,
               fontWeight: FontWeight.w600,
@@ -545,8 +545,8 @@ class _PembayaranBookingPageState extends State<PembayaranBookingPage> {
           const SizedBox(height: 8),
 
           const Text(
-            'Data rekening contoh - konfirmasi rekening resmi '
-            'kepada penyedia sebelum melakukan transfer.',
+            'Periksa kembali nama dan nomor rekening sebelum mentransfer. '
+            'Jika ragu, tanyakan ke vendor lewat chat.',
             style: TextStyle(fontSize: 7, color: _rose),
           ),
         ],
@@ -561,7 +561,7 @@ class _PembayaranBookingPageState extends State<PembayaranBookingPage> {
   Widget _buildTransferGuide() {
     final instructions = [
       'Pastikan bank, nomor rekening, dan nama penerima sesuai dengan data penyedia.',
-      'Transfer tepat Rp100.000.000 melalui mobile banking, ATM, atau teller.',
+      'Transfer tepat ${widget.totalPrice} melalui mobile banking, ATM, atau teller.',
       'Simpan bukti transfer, lalu unggah gambar yang jelas untuk diverifikasi penyedia.',
     ];
 
@@ -912,7 +912,8 @@ class _PembayaranBookingPageState extends State<PembayaranBookingPage> {
     final bool isPending = _status == PaymentProofStatus.pending;
 
     // Bukti gambar bersifat opsional. Tombol aktif selama belum menunggu verifikasi.
-    final bool canSubmit = _status != PaymentProofStatus.pending && !_submitting;
+    final bool canSubmit =
+        _status != PaymentProofStatus.pending && !_submitting;
 
     return SizedBox(
       width: double.infinity,

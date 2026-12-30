@@ -18,6 +18,12 @@ class DetailLayananPage extends StatefulWidget {
   final String? description;
   final int? price;
   final String? imageUrl;
+  final String? category;
+  final double ratingAvg;
+  final bool isWo;
+  final String? capacity;
+  final List<String> facilities;
+  final String? priceUnit;
 
   const DetailLayananPage({
     super.key,
@@ -30,6 +36,12 @@ class DetailLayananPage extends StatefulWidget {
     this.description,
     this.price,
     this.imageUrl,
+    this.category,
+    this.ratingAvg = 0,
+    this.isWo = false,
+    this.capacity,
+    this.facilities = const [],
+    this.priceUnit,
   });
 
   @override
@@ -44,57 +56,43 @@ class _DetailLayananPageState extends State<DetailLayananPage> {
   static const Color _brown = Color(0xFF8A5A55);
   static const String _serif = 'PlayfairDisplay';
 
-  // TODO BACKEND:
-  // Ganti data sementara berikut dengan data dari API/database.
+  String? get serviceName => widget.vendorName;
+  String? get serviceCategory => widget.category;
+  String? get location => widget.location;
+  String? get capacity => widget.capacity;
+  String? get packageName => widget.packageName;
+  String? get packageDescription => widget.description;
+  String? get serviceImage => widget.imageUrl;
+  String get priceNote =>
+      'Harga dan ketersediaan dapat dikonfirmasi oleh vendor.';
 
-  String? serviceName = 'The Royale Hall';
-  String? serviceCategory = 'Pernikahan di Hotel';
-  String? location = 'Tegal';
-  String? rating = '4.9';
-  String? reviewCount = '1.2k ulasan';
-  String? capacity = '500 Tamu';
+  String? get packagePrice {
+    final p = widget.price;
+    if (p == null) return null;
+    final text = p.toString().replaceAllMapped(
+      RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
+      (m) => '${m[1]}.',
+    );
+    return 'Rp$text';
+  }
 
-  String? packageName = 'Gold · Paket Hotel Basic';
-  String? packageDescription = 'Venue hotel · katering · dekorasi dasar';
+  String get _priceUnit {
+    if (widget.packageId != null) return 'paket';
+    final u = widget.priceUnit?.trim() ?? '';
+    return u.isEmpty ? 'layanan' : u;
+  }
 
-  String? packagePrice = 'Rp100.000.000';
-  String? priceNote = 'Harga dan ketersediaan dapat dikonfirmasi oleh vendor.';
-
-  String? serviceImage = 'assets/images/royale_hall.png';
-
-  // TODO BACKEND:
-  // Ambil daftar fasilitas dari response API.
-  List<String> facilities = ['Venue hotel', 'Katering', 'Dekorasi dasar'];
-
-  List<String> facilityDescriptions = [
-    'Ruang resepsi nyaman untuk momen istimewamu.',
-    'Sajian prasmanan untuk menjamu para tamu.',
-    'Pelaminan dan dekorasi area resepsi.',
-  ];
-
-  @override
-  void initState() {
-    super.initState();
-    serviceName = widget.vendorName ?? serviceName;
-    location = widget.location ?? location;
-    packageName = widget.packageName ?? packageName;
-    packageDescription = widget.description ?? packageDescription;
-    if (widget.price != null) {
-      packagePrice =
-          'Rp${widget.price!.toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (match) => '${match[1]}.')}';
-    }
-    serviceImage = widget.imageUrl ?? serviceImage;
-    if (widget.description != null && widget.description!.trim().isNotEmpty) {
-      facilities = widget.description!
-          .split(RegExp(r'[·,;]'))
-          .map((part) => part.trim())
-          .where((part) => part.isNotEmpty)
-          .toList();
-      facilityDescriptions = List.filled(
-        facilities.length,
-        'Termasuk dalam paket yang ditawarkan vendor.',
-      );
-    }
+  /// Fasilitas hanya ada untuk paket. Layanan satuan cukup memakai deskripsi.
+  List<String> get facilities {
+    if (widget.packageId == null) return const [];
+    if (widget.facilities.isNotEmpty) return widget.facilities;
+    final d = widget.description?.trim() ?? '';
+    if (d.isEmpty) return const [];
+    return d
+        .split(RegExp(r'[·,;]'))
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
   }
 
   Widget _imageFallback() {
@@ -375,14 +373,35 @@ class _DetailLayananPageState extends State<DetailLayananPage> {
                     const Icon(Icons.star, color: Color(0xFFE9B65B), size: 12),
                     const SizedBox(width: 3),
                     Text(
-                      '${_display(rating)} (${_display(reviewCount)})',
+                      widget.ratingAvg > 0
+                          ? widget.ratingAvg.toStringAsFixed(1)
+                          : 'Belum ada ulasan',
                       style: const TextStyle(fontSize: 8, color: _hint),
                     ),
-                    const SizedBox(width: 5),
-                    Text(
-                      _display(capacity),
-                      style: const TextStyle(fontSize: 8, color: _hint),
-                    ),
+                    if (widget.isWo) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _pink,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: const Text(
+                          'WO',
+                          style: TextStyle(fontSize: 7, color: _brown),
+                        ),
+                      ),
+                    ],
+                    if ((capacity ?? '').isNotEmpty) ...[
+                      const SizedBox(width: 5),
+                      Text(
+                        capacity!,
+                        style: const TextStyle(fontSize: 8, color: _hint),
+                      ),
+                    ],
                   ],
                 ),
                 const Padding(
@@ -437,10 +456,6 @@ class _DetailLayananPageState extends State<DetailLayananPage> {
                 )
               : Column(
                   children: List.generate(facilities.length, (index) {
-                    final description = index < facilityDescriptions.length
-                        ? facilityDescriptions[index]
-                        : '-';
-
                     return Padding(
                       padding: EdgeInsets.only(
                         bottom: index == facilities.length - 1 ? 0 : 9,
@@ -463,26 +478,13 @@ class _DetailLayananPageState extends State<DetailLayananPage> {
                           ),
                           const SizedBox(width: 8),
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  facilities[index],
-                                  style: const TextStyle(
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.w600,
-                                    color: _dark,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  description,
-                                  style: const TextStyle(
-                                    fontSize: 7,
-                                    color: _hint,
-                                  ),
-                                ),
-                              ],
+                            child: Text(
+                              facilities[index],
+                              style: const TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w600,
+                                color: _dark,
+                              ),
                             ),
                           ),
                         ],
@@ -503,10 +505,7 @@ class _DetailLayananPageState extends State<DetailLayananPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Anggaran contoh',
-          style: TextStyle(fontSize: 8, color: _hint),
-        ),
+        const Text('Harga', style: TextStyle(fontSize: 8, color: _hint)),
         const SizedBox(height: 3),
         Row(
           crossAxisAlignment: CrossAxisAlignment.center,
@@ -521,14 +520,14 @@ class _DetailLayananPageState extends State<DetailLayananPage> {
                 ),
               ),
             ),
-            const Text('/ paket', style: TextStyle(fontSize: 8, color: _hint)),
+            Text(
+              '/ $_priceUnit',
+              style: const TextStyle(fontSize: 8, color: _hint),
+            ),
           ],
         ),
         const SizedBox(height: 5),
-        Text(
-          _display(priceNote),
-          style: const TextStyle(fontSize: 7, color: _hint),
-        ),
+        Text(priceNote, style: const TextStyle(fontSize: 7, color: _hint)),
       ],
     );
   }
@@ -708,8 +707,10 @@ class _DetailLayananPageState extends State<DetailLayananPage> {
                         const SizedBox(height: 12),
                         _buildServiceCard(),
                         const SizedBox(height: 13),
-                        _buildFacilities(),
-                        const SizedBox(height: 13),
+                        if (facilities.isNotEmpty) ...[
+                          _buildFacilities(),
+                          const SizedBox(height: 13),
+                        ],
                         _buildPrice(),
                         const SizedBox(height: 8),
                         _buildActionButtons(),

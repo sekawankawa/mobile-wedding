@@ -60,6 +60,10 @@ class _RencanaPageState extends State<RencanaPage> {
     'Desember',
   ];
 
+  static final RegExp _uuidRegex = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
   DateTime? _weddingDate;
   final List<_Task> _tasks = [];
 
@@ -72,20 +76,34 @@ class _RencanaPageState extends State<RencanaPage> {
     _loadPlanAndTasks();
   }
 
+  bool _isUuid(String? value) => value != null && _uuidRegex.hasMatch(value);
+
+  // planId dari penyimpanan lokal, hanya dipakai kalau formatnya UUID.
+  Future<String?> _validPlanId() async {
+    final id = await app_session.Session.getPlanId();
+    return _isUuid(id) ? id : null;
+  }
+
   Future<void> _loadPlanAndTasks() async {
     try {
-      // 1. Ambil rencana pernikahan aktif (weddingDate & planId)
+      // 1. Ambil rencana pernikahan aktif dari server (weddingDate & planId)
       final plan = await WeddingFeatureService.getCurrentPlan();
+      final planId = plan?['id']?.toString();
+
       if (plan != null && plan['weddingDate'] != null && mounted) {
         setState(() {
           _weddingDate = DateTime.parse(plan['weddingDate']).toLocal();
         });
       }
 
+      // Belum ada rencana (atau id tidak valid): tidak ada tugas untuk dimuat.
+      if (!_isUuid(planId)) {
+        if (mounted) setState(() => _tasks.clear());
+        return;
+      }
+
       // 2. Ambil daftar tugas dari backend
-      final planId = await app_session.Session.getPlanId();
-      final query = planId != null ? '?planId=$planId' : '';
-      final rawTasks = await ApiClient.get('/tasks$query');
+      final rawTasks = await ApiClient.get('/tasks?planId=$planId');
 
       final List<dynamic> list = rawTasks is List
           ? rawTasks
@@ -124,6 +142,8 @@ class _RencanaPageState extends State<RencanaPage> {
             );
         });
       }
+    } on ApiException catch (e) {
+      debugPrint('Load plan & tasks error: ${e.message}');
     } catch (e) {
       debugPrint('Load plan & tasks error: $e');
     }
@@ -182,7 +202,7 @@ class _RencanaPageState extends State<RencanaPage> {
     });
 
     try {
-      final planId = await app_session.Session.getPlanId();
+      final planId = await _validPlanId();
       final isoDate = picked.toIso8601String().split('T').first;
 
       if (planId != null) {
@@ -320,7 +340,7 @@ class _RencanaPageState extends State<RencanaPage> {
                     Navigator.pop(dialogContext);
 
                     try {
-                      var planId = await app_session.Session.getPlanId();
+                      var planId = await _validPlanId();
                       if (planId == null) {
                         final createdPlan =
                             await WeddingFeatureService.saveOrUpdatePlan(

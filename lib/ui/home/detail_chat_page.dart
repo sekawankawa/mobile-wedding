@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../services/api_client.dart';
 import '../../services/chat_socket.dart';
@@ -45,6 +46,7 @@ class _DetailChatPageState extends State<DetailChatPage> {
 
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+  final ImagePicker _picker = ImagePicker();
   final ChatSocket _socket = ChatSocket();
   String? _myId;
   bool _isTyping = false;
@@ -225,6 +227,53 @@ class _DetailChatPageState extends State<DetailChatPage> {
       if (mounted) {
         _showMessage('Gagal mengirim pesan. Periksa koneksi backend.');
       }
+    } finally {
+      if (mounted) setState(() => _isSending = false);
+    }
+  }
+
+  // ============================================================
+  // KIRIM GAMBAR (unggah ke /chat/attachments, lalu kirim pesan type=image)
+  // ============================================================
+
+  String _fileUrl(String path) => path.startsWith('http')
+      ? path
+      : '${ApiClient.baseUrl.replaceFirst('/api/v1', '')}$path';
+
+  Future<void> _pickAndSendImage() async {
+    if (_isSending) return;
+    final id = widget.conversationId;
+    if (id == null || id.isEmpty) {
+      _showMessage('ID percakapan belum tersedia.');
+      return;
+    }
+    final image = await _picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 85,
+    );
+    if (image == null) return;
+
+    setState(() => _isSending = true);
+    try {
+      final res = await ApiClient.uploadFile('/chat/attachments', file: image);
+      final url = res is Map ? res['url']?.toString() : null;
+      if (url == null || url.isEmpty) {
+        throw ApiException('Gagal mengunggah gambar.', 500);
+      }
+      final body = {
+        'conversationId': id,
+        'type': 'image',
+        'attachmentUrl': url,
+      };
+      final sent = await _socket.send(body);
+      if (!sent) {
+        await ApiClient.post('/chat/messages', body: body);
+        await _fetchChatDetail();
+      }
+    } on ApiException catch (e) {
+      if (mounted) _showMessage(e.message);
+    } catch (_) {
+      if (mounted) _showMessage('Gagal mengirim gambar.');
     } finally {
       if (mounted) setState(() => _isSending = false);
     }
@@ -715,8 +764,6 @@ class _DetailChatPageState extends State<DetailChatPage> {
       itemBuilder: (context, index) {
         final item = _messages[index];
 
-        // TODO BACKEND:
-        // Sesuaikan field isMe dengan response API.
         final bool isMe = item['isMe'] == true;
 
         final message = item['message']?.toString() ?? '';
@@ -750,14 +797,27 @@ class _DetailChatPageState extends State<DetailChatPage> {
                       bottomRight: Radius.circular(isMe ? 3 : 11),
                     ),
                   ),
-                  child: Text(
-                    message,
-                    style: const TextStyle(
-                      fontSize: 10,
-                      height: 1.5,
-                      color: _dark,
-                    ),
-                  ),
+                  child: item['type'] == 'image'
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.network(
+                            _fileUrl(message),
+                            width: 200,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const Icon(
+                              Icons.broken_image_outlined,
+                              color: _hint,
+                            ),
+                          ),
+                        )
+                      : Text(
+                          message,
+                          style: const TextStyle(
+                            fontSize: 10,
+                            height: 1.5,
+                            color: _dark,
+                          ),
+                        ),
                 ),
 
                 const SizedBox(height: 4),
@@ -798,7 +858,10 @@ class _DetailChatPageState extends State<DetailChatPage> {
       ),
       child: Row(
         children: [
-          const Icon(Icons.attach_file, color: _rose, size: 19),
+          GestureDetector(
+            onTap: _isSending ? null : _pickAndSendImage,
+            child: const Icon(Icons.image_outlined, color: _rose, size: 21),
+          ),
 
           const SizedBox(width: 8),
 

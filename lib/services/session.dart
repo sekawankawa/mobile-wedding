@@ -10,6 +10,10 @@ class Session {
   static const _keyPlanId = 'active_plan_id';
   static const _keyChatbotSessionId = 'chatbot_session_id';
 
+  static final RegExp _uuidRegex = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
   static Future<void> saveAuth({
     required String accessToken,
     required String refreshToken,
@@ -42,8 +46,14 @@ class Session {
   }
 
   static Future<void> savePlanId(String planId) async {
+    if (!_uuidRegex.hasMatch(planId)) return; // abaikan "null", kosong, dsb.
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyPlanId, planId);
+  }
+
+  static Future<void> clearPlanId() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_keyPlanId);
   }
 
   static Future<String?> getAccessToken() async {
@@ -58,7 +68,11 @@ class Session {
 
   static Future<String?> getPlanId() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_keyPlanId);
+    final id = prefs.getString(_keyPlanId);
+    if (id == null) return null;
+    if (_uuidRegex.hasMatch(id)) return id;
+    await prefs.remove(_keyPlanId); // id rusak: buang, nanti disinkronkan ulang
+    return null;
   }
 
   static Future<void> saveChatbotSessionId(String sessionId) async {

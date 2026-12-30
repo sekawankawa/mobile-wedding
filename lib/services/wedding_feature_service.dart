@@ -10,6 +10,8 @@ class WeddingFeatureService {
       await Session.savePlanId(plan['id'].toString());
       return plan;
     }
+    // Server belum punya rencana: buang planId lama supaya tidak dipakai lagi.
+    await Session.clearPlanId();
     return null;
   }
 

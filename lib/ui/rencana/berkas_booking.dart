@@ -1,7 +1,6 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:smart_wedding_planning_system/ui/atur_tanggal_page.dart';
 import 'package:smart_wedding_planning_system/ui/rencana_page.dart';
 
@@ -9,7 +8,6 @@ import '../bottom_navigation.dart';
 import '../../services/api_client.dart';
 import '../../services/session.dart' as app_session;
 import '../../services/wedding_feature_service.dart';
-
 
 class BerkasBookingPage extends StatefulWidget {
   const BerkasBookingPage({
@@ -36,41 +34,19 @@ class _BerkasBookingPageState extends State<BerkasBookingPage> {
   static const Color _line = Color(0xFFF0DFDA);
   static const Color _pink = Color(0xFFF9EAE6);
 
-  // ==================================================
-  // DATA BERKAS
-  // TODO BACKEND:
-  // Ganti status dan data ini dengan response API.
-  // ==================================================
-
   bool? ktpUploaded;
   bool? familyCardUploaded;
   bool? marriageLetterUploaded;
-  bool? transferUploaded;
-  final ImagePicker _imagePicker = ImagePicker();
   final Map<String, String> _documentTaskIds = {};
   bool _isLoadingDocuments = false;
 
-  // ==================================================
-  // DATA BOOKING
-  // TODO BACKEND:
-  // Ambil data paket dan vendor dari API booking.
-  // ==================================================
+  int get _completedTasks => [
+    ktpUploaded,
+    familyCardUploaded,
+    marriageLetterUploaded,
+  ].where((value) => value == true).length;
 
-  String? packageName;
-  String? vendorName;
-
-  bool? vendorValidated;
-
-  int get _completedTasks {
-    return [
-      ktpUploaded,
-      familyCardUploaded,
-      marriageLetterUploaded,
-      transferUploaded,
-    ].where((value) => value == true).length;
-  }
-
-  int get _progress => ((_completedTasks / 4) * 100).round();
+  int get _progress => ((_completedTasks / 3) * 100).round();
 
   @override
   void initState() {
@@ -115,8 +91,7 @@ class _BerkasBookingPageState extends State<BerkasBookingPage> {
         if (item is! Map<String, dynamic>) continue;
         final title = (item['title'] ?? '').toString().toLowerCase();
         final id = item['id']?.toString();
-        final scans = item['scans'] is List ? item['scans'] as List : [];
-        final uploaded = scans.isNotEmpty || item['isDone'] == true;
+        final uploaded = item['isDone'] == true;
         if (title.contains('ktp')) {
           if (id != null) ids['ktp'] = id;
           ktp = uploaded;
@@ -147,49 +122,44 @@ class _BerkasBookingPageState extends State<BerkasBookingPage> {
     }
   }
 
-  Future<void> _scanDocument(String documentName) async {
-    if (documentName.toLowerCase().contains('bukti')) {
-      _showMessage(
-        'Bukti transfer dikirim melalui chat vendor setelah proses booking tersedia.',
-      );
+  bool _isDone(String key) {
+    if (key == 'ktp') return ktpUploaded == true;
+    if (key == 'kk') return familyCardUploaded == true;
+    return marriageLetterUploaded == true;
+  }
+
+  void _setDone(String key, bool value) {
+    if (!mounted) return;
+    setState(() {
+      if (key == 'ktp') {
+        ktpUploaded = value;
+      } else if (key == 'kk') {
+        familyCardUploaded = value;
+      } else {
+        marriageLetterUploaded = value;
+      }
+    });
+  }
+
+  Future<void> _toggleDocument(String key) async {
+    final taskId = _documentTaskIds[key];
+    if (taskId == null) {
+      _showMessage('Daftar berkas belum termuat. Coba muat ulang halaman.');
       return;
     }
-    final key = documentName.toLowerCase().contains('ktp')
-        ? 'ktp'
-        : documentName.toLowerCase().contains('kartu keluarga')
-            ? 'kk'
-            : 'surat';
+    final before = _isDone(key);
+    _setDone(key, !before); // langsung terlihat, dibatalkan bila gagal
     try {
-      if (!_documentTaskIds.containsKey(key)) {
-        await _loadWeddingDocuments();
-      }
-      final taskId = _documentTaskIds[key];
-      if (taskId == null) {
-        _showMessage('Tugas dokumen belum tersedia. Coba muat ulang halaman.');
-        return;
-      }
-
-      final image = await _imagePicker.pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 85,
+      await ApiClient.patch(
+        '/documents/tasks/$taskId',
+        body: {'isDone': !before},
       );
-      if (image == null) return;
-
-      await ApiClient.uploadFile(
-        '/documents/scans',
-        file: image,
-        fields: {'taskId': taskId, 'pageNumber': '1'},
-      );
-      await _loadWeddingDocuments();
-      if (mounted) {
-        _showMessage(
-          'Dokumen berhasil disimpan. Pembacaan OCR belum dikonfigurasi.',
-        );
-      }
     } on ApiException catch (e) {
+      _setDone(key, before);
       if (mounted) _showMessage(e.message);
     } catch (_) {
-      if (mounted) _showMessage('Gagal mengunggah dokumen.');
+      _setDone(key, before);
+      if (mounted) _showMessage('Gagal menyimpan centang.');
     }
   }
 
@@ -213,10 +183,7 @@ class _BerkasBookingPageState extends State<BerkasBookingPage> {
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [
-                        Color(0xFFFFF9F6),
-                        Color(0xFFF1D0C9),
-                      ],
+                      colors: [Color(0xFFFFF9F6), Color(0xFFF1D0C9)],
                     ),
                   ),
                 );
@@ -229,9 +196,7 @@ class _BerkasBookingPageState extends State<BerkasBookingPage> {
               children: [
                 Expanded(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(
-                      17, 15, 17, 18,
-                    ),
+                    padding: const EdgeInsets.fromLTRB(17, 15, 17, 18),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -244,8 +209,8 @@ class _BerkasBookingPageState extends State<BerkasBookingPage> {
                         _buildProgressCard(),
                         const SizedBox(height: 17),
                         _buildDocumentSection(),
-                        const SizedBox(height: 25),
-                        _buildBookingSection(),
+                        const SizedBox(height: 14),
+                        _buildTipsCard(),
                       ],
                     ),
                   ),
@@ -326,11 +291,7 @@ class _BerkasBookingPageState extends State<BerkasBookingPage> {
         child: Stack(
           alignment: Alignment.center,
           children: [
-            const Icon(
-              Icons.notifications_none,
-              size: 22,
-              color: _dark,
-            ),
+            const Icon(Icons.notifications_none, size: 22, color: _dark),
             Positioned(
               top: 9,
               right: 9,
@@ -353,10 +314,7 @@ class _BerkasBookingPageState extends State<BerkasBookingPage> {
     return GestureDetector(
       onTap: () => _showMessage('Menu profil belum dihubungkan'),
       child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 5,
-          vertical: 5,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(30),
@@ -373,18 +331,10 @@ class _BerkasBookingPageState extends State<BerkasBookingPage> {
             CircleAvatar(
               radius: 14,
               backgroundColor: Color(0xFFE7B6B0),
-              child: Icon(
-                Icons.person,
-                size: 17,
-                color: Colors.white,
-              ),
+              child: Icon(Icons.person, size: 17, color: Colors.white),
             ),
             SizedBox(width: 5),
-            Icon(
-              Icons.keyboard_arrow_down,
-              size: 19,
-              color: _dark,
-            ),
+            Icon(Icons.keyboard_arrow_down, size: 19, color: _dark),
           ],
         ),
       ),
@@ -411,10 +361,7 @@ class _BerkasBookingPageState extends State<BerkasBookingPage> {
         SizedBox(height: 5),
         Text(
           'Lengkapi berkasmu, selangkah lebih dekat ke hari itu.',
-          style: TextStyle(
-            fontSize: 10,
-            color: _hint,
-          ),
+          style: TextStyle(fontSize: 10, color: _hint),
         ),
       ],
     );
@@ -520,7 +467,7 @@ class _BerkasBookingPageState extends State<BerkasBookingPage> {
             children: [
               Expanded(
                 child: Text(
-                  '$_completedTasks dari 4 tugas sudah dipindai',
+                  '$_completedTasks dari 3 berkas sudah disiapkan',
                   style: const TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
@@ -542,7 +489,7 @@ class _BerkasBookingPageState extends State<BerkasBookingPage> {
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
             child: LinearProgressIndicator(
-              value: _completedTasks / 4,
+              value: _completedTasks / 3,
               minHeight: 4,
               backgroundColor: _line,
               valueColor: const AlwaysStoppedAnimation<Color>(_rose),
@@ -550,12 +497,8 @@ class _BerkasBookingPageState extends State<BerkasBookingPage> {
           ),
           const SizedBox(height: 9),
           const Text(
-            'Centang otomatis setelah hasil scan tersimpan, bukan dicentang manual.',
-            style: TextStyle(
-              fontSize: 9,
-              height: 1.4,
-              color: _hint,
-            ),
+            'Centang sendiri setiap berkas yang sudah kamu siapkan.',
+            style: TextStyle(fontSize: 9, height: 1.4, color: _hint),
           ),
         ],
       ),
@@ -567,6 +510,24 @@ class _BerkasBookingPageState extends State<BerkasBookingPage> {
   // ==================================================
 
   Widget _buildDocumentSection() {
+    const docs = [
+      {
+        'key': 'ktp',
+        'title': 'KTP kedua calon pengantin',
+        'hint': 'Siapkan KTP asli dan fotokopi. Pastikan masih berlaku dan datanya sama dengan Kartu Keluarga.',
+      },
+      {
+        'key': 'kk',
+        'title': 'Kartu Keluarga kedua calon',
+        'hint': 'Siapkan KK asli dan fotokopi. Jika ada perubahan data, perbarui dulu di kelurahan atau Dukcapil.',
+      },
+      {
+        'key': 'surat',
+        'title': 'Surat pengantar nikah',
+        'hint': 'Umumnya diurus di kelurahan atau desa tempat tinggal. Syarat bisa berbeda tiap daerah, jadi konfirmasi ke KUA setempat.',
+      },
+    ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -583,16 +544,12 @@ class _BerkasBookingPageState extends State<BerkasBookingPage> {
               ),
             ),
             Text(
-              '$_completedTasks/3 tersimpan',
-              style: const TextStyle(
-                fontSize: 9,
-                color: _hint,
-              ),
+              '$_completedTasks/3 siap',
+              style: const TextStyle(fontSize: 9, color: _hint),
             ),
           ],
         ),
         const SizedBox(height: 8),
-
         Container(
           decoration: BoxDecoration(
             color: Colors.white.withOpacity(0.96),
@@ -600,27 +557,14 @@ class _BerkasBookingPageState extends State<BerkasBookingPage> {
           ),
           child: Column(
             children: [
-              _buildDocumentItem(
-                title: 'KTP kedua calon pengantin',
-                uploaded: ktpUploaded,
-                onScan: () => _scanDocument('KTP kedua calon pengantin'),
-                onResult: () => _showMessage('Dokumen tersimpan. OCR belum dikonfigurasi.'),
-                isLast: false,
-              ),
-              _buildDocumentItem(
-                title: 'Kartu Keluarga kedua calon',
-                uploaded: familyCardUploaded,
-                onScan: () => _scanDocument('Kartu Keluarga'),
-                onResult: () => _showMessage('Dokumen tersimpan. OCR belum dikonfigurasi.'),
-                isLast: false,
-              ),
-              _buildDocumentItem(
-                title: 'Surat pengantar nikah',
-                uploaded: marriageLetterUploaded,
-                onScan: () => _scanDocument('Surat pengantar nikah'),
-                onResult: () => _showMessage('Dokumen tersimpan. OCR belum dikonfigurasi.'),
-                isLast: true,
-              ),
+              for (var i = 0; i < docs.length; i++)
+                _buildDocumentItem(
+                  title: docs[i]['title']!,
+                  hint: docs[i]['hint']!,
+                  done: _isDone(docs[i]['key']!),
+                  onTap: () => _toggleDocument(docs[i]['key']!),
+                  isLast: i == docs.length - 1,
+                ),
             ],
           ),
         ),
@@ -630,251 +574,86 @@ class _BerkasBookingPageState extends State<BerkasBookingPage> {
 
   Widget _buildDocumentItem({
     required String title,
-    required bool? uploaded,
-    required VoidCallback onScan,
-    required VoidCallback onResult,
+    required String hint,
+    required bool done,
+    required VoidCallback onTap,
     required bool isLast,
   }) {
-    final isUploaded = uploaded == true;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 11,
-        vertical: 11,
-      ),
-      decoration: BoxDecoration(
-        border: isLast
-            ? null
-            : const Border(
-                bottom: BorderSide(color: _line),
-              ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 16,
-            height: 16,
-            decoration: BoxDecoration(
-              color: isUploaded ? _rose : Colors.white,
-              border: Border.all(
-                color: isUploaded ? _rose : const Color(0xFFD9BEB7),
-              ),
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: isUploaded
-                ? const Icon(
-                    Icons.check,
-                    color: Colors.white,
-                    size: 13,
-                  )
-                : null,
-          ),
-          const SizedBox(width: 9),
-
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w600,
-                    color: _dark,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  isUploaded
-                      ? 'Sudah dipindai · hasil tersimpan'
-                      : 'Belum dipindai',
-                  style: TextStyle(
-                    fontSize: 8,
-                    color: isUploaded
-                        ? const Color(0xFF8AA28A)
-                        : _hint,
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          if (isUploaded)
-            GestureDetector(
-              onTap: onResult,
-              child: const Text(
-                'Lihat hasil',
-                style: TextStyle(
-                  fontSize: 9,
-                  color: _rose,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            )
-          else
-            GestureDetector(
-              onTap: onScan,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: _pink,
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: const Text(
-                  'Scan',
-                  style: TextStyle(
-                    fontSize: 9,
-                    color: _rose,
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  // ==================================================
-  // VALIDASI AKHIR BOOKING
-  // ==================================================
-
-  Widget _buildBookingSection() {
-    final isTransferUploaded = transferUploaded == true;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 11),
+        decoration: BoxDecoration(
+          border: isLast
+              ? null
+              : const Border(bottom: BorderSide(color: _line)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Expanded(
-              child: Text(
-                'Validasi akhir booking',
-                style: TextStyle(
-                  fontFamily: 'PlayfairDisplay',
-                  fontSize: 17,
-                  color: _dark,
+            Container(
+              width: 16,
+              height: 16,
+              margin: const EdgeInsets.only(top: 1),
+              decoration: BoxDecoration(
+                color: done ? _rose : Colors.white,
+                border: Border.all(
+                  color: done ? _rose : const Color(0xFFD9BEB7),
                 ),
+                borderRadius: BorderRadius.circular(4),
               ),
+              child: done
+                  ? const Icon(Icons.check, color: Colors.white, size: 13)
+                  : null,
             ),
-            Text(
-              isTransferUploaded ? '1/1 tersimpan' : '0/1 tersimpan',
-              style: const TextStyle(
-                fontSize: 9,
-                color: _hint,
+            const SizedBox(width: 9),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 9,
+                      fontWeight: FontWeight.w600,
+                      color: _dark,
+                      decoration: done ? TextDecoration.lineThrough : null,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    hint,
+                    style: const TextStyle(
+                      fontSize: 8,
+                      height: 1.4,
+                      color: _hint,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
         ),
-        const SizedBox(height: 8),
-
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.96),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(11, 11, 11, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${_display(packageName)} · Paket',
-                      style: const TextStyle(
-                        fontFamily: 'PlayfairDisplay',
-                        fontSize: 11,
-                        color: _dark,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      _display(vendorName),
-                      style: const TextStyle(
-                        fontSize: 8,
-                        color: _hint,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              _buildDocumentItem(
-                title: 'Bukti / struk transfer',
-                uploaded: transferUploaded,
-                onScan: () => _scanDocument('Bukti / struk transfer'),
-                onResult: () => _showMessage('Bukti transfer belum tersedia'),
-                isLast: true,
-              ),
-
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 11,
-                  vertical: 10,
-                ),
-                decoration: const BoxDecoration(
-                  color: Color(0xFFF8F0E2),
-                  borderRadius: BorderRadius.only(
-                    bottomLeft: Radius.circular(12),
-                    bottomRight: Radius.circular(12),
-                  ),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(
-                      Icons.access_time,
-                      color: Color(0xFFAD7B36),
-                      size: 14,
-                    ),
-                    const SizedBox(width: 7),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            vendorValidated == true
-                                ? 'Booking telah divalidasi vendor'
-                                : 'Menunggu validasi vendor',
-                            style: const TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF9B6B2E),
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            vendorValidated == true
-                                ? 'Booking sudah terkonfirmasi.'
-                                : 'Booking belum terkonfirmasi.',
-                            style: const TextStyle(
-                              fontSize: 8,
-                              color: _hint,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
+      ),
     );
   }
 
-  // ==================================================
-  // SCAN BERKAS
-  // ==================================================
-
-
+  Widget _buildTipsCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: _pink,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: const Text(
+        'Tips: daftarkan pernikahan ke KUA jauh-jauh hari sebelum tanggal acara. '
+        'Umumnya ada batas minimal hari kerja sebelum akad, dan syarat dapat berbeda '
+        'di tiap daerah. Tanyakan langsung ke KUA setempat.',
+        style: TextStyle(fontSize: 8, height: 1.5, color: _dark),
+      ),
+    );
+  }
 
   // ==================================================
   // BOTTOM NAVIGATION - KONSISTEN DENGAN HOME & ASISTEN
@@ -883,17 +662,11 @@ class _BerkasBookingPageState extends State<BerkasBookingPage> {
   Widget _buildBottomNav() {
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      padding: const EdgeInsets.symmetric(
-        horizontal: 8,
-        vertical: 11,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
       decoration: BoxDecoration(
         color: Colors.white.withOpacity(0.70),
         borderRadius: BorderRadius.circular(28),
-        border: Border.all(
-          color: Colors.white,
-          width: 1.2,
-        ),
+        border: Border.all(color: Colors.white, width: 1.2),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -971,18 +744,7 @@ class _BerkasBookingPageState extends State<BerkasBookingPage> {
 
   void _showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
-      ),
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
     );
-  }
-
-  String _display(String? value) {
-    if (value == null || value.trim().isEmpty) {
-      return '-';
-    }
-
-    return value;
   }
 }
