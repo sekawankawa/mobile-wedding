@@ -17,7 +17,7 @@ class WeddingFeatureService {
 
   static Future<Map<String, dynamic>> saveOrUpdatePlan({
     required String title,
-    DateTime? weddingDate, // opsional
+    DateTime? weddingDate,
     required double totalBudget,
     String? city,
     int? guestCount,
@@ -53,13 +53,22 @@ class WeddingFeatureService {
   }) async {
     final data = await ApiClient.patch(
       '/users/me',
-      body: {if (name != null) 'name': name, if (phone != null) 'phone': phone},
+      body: {
+        if (name != null) 'name': name,
+        if (phone != null) 'phone': phone,
+      },
     );
     return data as Map<String, dynamic>;
   }
 
   // 3. AsistenPage -> /chatbot/messages
   static Future<String> askAssistant(String message) async {
+    final res = await askAssistantDetailed(message);
+    return (res['reply'] ?? '').toString();
+  }
+
+  /// Balasan + sumber RAG: {'reply': String, 'sources': List<{topic, text}>}.
+  static Future<Map<String, dynamic>> askAssistantDetailed(String message) async {
     final planId = await Session.getPlanId();
     final sessionId = await Session.getChatbotSessionId();
     final data = await ApiClient.post(
@@ -75,8 +84,11 @@ class WeddingFeatureService {
       if (returnedSessionId != null && returnedSessionId.isNotEmpty) {
         await Session.saveChatbotSessionId(returnedSessionId);
       }
-      return (data['reply'] ?? '').toString();
+      return {
+        'reply': (data['reply'] ?? '').toString(),
+        'sources': data['sources'] is List ? data['sources'] : <dynamic>[],
+      };
     }
-    return data.toString();
+    return {'reply': data.toString(), 'sources': <dynamic>[]};
   }
 }

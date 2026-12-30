@@ -113,10 +113,22 @@ class _AsistenPageState extends State<AsistenPage> {
               ? DateTime.tryParse(rawTime.toString())?.toLocal()
               : null;
 
+          final payload = item['payload'];
+          final sources = payload is Map && payload['items'] is List
+              ? (payload['items'] as List)
+                  .whereType<Map>()
+                  .map((e) => {
+                        'topic': (e['title'] ?? '').toString(),
+                        'text': (e['subtitle'] ?? '').toString(),
+                      })
+                  .toList()
+              : <Map<String, String>>[];
+
           _messages.add({
             'type': 'text',
             'isUser': isUser,
             'text': text,
+            if (!isUser && sources.isNotEmpty) 'sources': sources,
             'time': parsedTime != null
                 ? '${parsedTime.hour.toString().padLeft(2, '0')}.${parsedTime.minute.toString().padLeft(2, '0')}'
                 : _currentTime(),
@@ -448,7 +460,10 @@ class _AsistenPageState extends State<AsistenPage> {
             return _buildRecommendation(message['text'].toString());
           }
 
-          return _buildAssistantMessage(message['text'].toString());
+          return _buildAssistantMessage(
+            message['text'].toString(),
+            sources: message['sources'] as List?,
+          );
         }),
 
         if (_isSending)
@@ -478,7 +493,7 @@ class _AsistenPageState extends State<AsistenPage> {
     );
   }
 
-  Widget _buildAssistantMessage(String text) {
+  Widget _buildAssistantMessage(String text, {List? sources}) {
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(
@@ -489,14 +504,81 @@ class _AsistenPageState extends State<AsistenPage> {
           color: Colors.white.withValues(alpha: 0.95),
           borderRadius: BorderRadius.circular(13),
         ),
-        child: Text(
-          text,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              text,
+              style: const TextStyle(
+                fontSize: 10,
+                height: 1.5,
+                color: _dark,
+              ),
+            ),
+            if (sources != null && sources.isNotEmpty)
+              _buildSources(sources),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Sumber jawaban (potongan panduan yang dipakai RAG), bisa dibuka-tutup.
+  Widget _buildSources(List sources) {
+    return Theme(
+      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+      child: ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        childrenPadding: EdgeInsets.zero,
+        dense: true,
+        visualDensity: VisualDensity.compact,
+        iconColor: _rose,
+        collapsedIconColor: _rose,
+        title: Text(
+          'Sumber (${sources.length})',
           style: const TextStyle(
-            fontSize: 10,
-            height: 1.5,
-            color: _dark,
+            fontSize: 9,
+            fontWeight: FontWeight.w700,
+            color: _rose,
           ),
         ),
+        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+        children: sources.whereType<Map>().map((s) {
+          return Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: _lightPink,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: _line),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  (s['topic'] ?? '').toString(),
+                  style: const TextStyle(
+                    fontSize: 8.5,
+                    fontWeight: FontWeight.w700,
+                    color: _dark,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  (s['text'] ?? '').toString(),
+                  maxLines: 5,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 8.5,
+                    height: 1.4,
+                    color: _hint,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }).toList(),
       ),
     );
   }
@@ -792,7 +874,17 @@ class _AsistenPageState extends State<AsistenPage> {
     _scrollToBottom();
 
     try {
-      var replyText = await WeddingFeatureService.askAssistant(message);
+      final res = await WeddingFeatureService.askAssistantDetailed(message);
+      var replyText = (res['reply'] ?? '').toString();
+      final sources = res['sources'] is List
+          ? (res['sources'] as List)
+              .whereType<Map>()
+              .map((e) => {
+                    'topic': (e['topic'] ?? '').toString(),
+                    'text': (e['text'] ?? '').toString(),
+                  })
+              .toList()
+          : <Map<String, String>>[];
 
       if (replyText.trim().isEmpty) {
         replyText =
@@ -805,6 +897,7 @@ class _AsistenPageState extends State<AsistenPage> {
           'isUser': false,
           'type': 'text',
           'text': replyText.trim(),
+          if (sources.isNotEmpty) 'sources': sources,
         });
       });
     } on ApiException catch (e) {
