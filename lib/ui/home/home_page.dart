@@ -1,7 +1,6 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
-import 'package:smart_wedding_planning_system/ui/asisten/asisten_page.dart';
 
 import '../../helpers/session.dart';
 import '../../services/api_client.dart';
@@ -11,7 +10,6 @@ import '../../services/wedding_feature_service.dart';
 import '../bottom_navigation.dart';
 import '../form/status_booking_page.dart';
 import '../login_page.dart';
-import '../pencarian/pencarian_page.dart';
 import '../rencana_page.dart';
 import '../tabungan_pages.dart';
 import '../user_page.dart';
@@ -44,16 +42,12 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  // Warna ditebak dari screenshot Figma.
-  // Ganti dengan kode hex asli dari Figma kalau berbeda.
   static const Color _rose = Color(0xFFC58A85);
   static const Color _pink = Color(0xFFE7B6B0);
   static const Color _textDark = Color(0xFF3D3533);
   static const Color _brown = Color(0xFF8A5A55);
   static const Color _hint = Color(0xFF7A6F6D);
 
-  // Font judul (serif) di desain. Kalau font PlayfairDisplay belum
-  // dipasang, Flutter otomatis memakai font bawaan.
   static const String _serif = 'PlayfairDisplay';
 
   static const List<String> _months = [
@@ -73,11 +67,9 @@ class _HomePageState extends State<HomePage> {
 
   final List<_Task> _tasks = [];
 
-  // Menu pintasan fitur Wedding+.
+  // Menu pintasan fitur Wedding+ (Fitur Cepat hanya Rencana & Status Booking).
   final List<_MenuItem> _menuItems = const [
-    _MenuItem(Icons.search, 'Cari Layanan'),
-    _MenuItem(Icons.monetization_on_outlined, 'Tabungan'),
-    _MenuItem(Icons.headset_mic_outlined, 'Asisten'),
+    _MenuItem(Icons.calendar_month_outlined, 'Rencana'),
     _MenuItem(Icons.event_note_outlined, 'Status Booking'),
   ];
 
@@ -177,24 +169,10 @@ class _HomePageState extends State<HomePage> {
 
   void _handleMenuTap(String menu) {
     switch (menu) {
-      case 'Cari Layanan':
+      case 'Rencana':
         Navigator.push(
           context,
-          MaterialPageRoute(builder: (context) => const PencarianPage()),
-        );
-        break;
-
-      case 'Tabungan':
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (context) => const TabunganPage()),
-        );
-        break;
-
-      case 'Asisten':
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (context) => const AsistenPage()),
+          MaterialPageRoute(builder: (context) => const RencanaPage()),
         );
         break;
 
@@ -207,7 +185,6 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  // Kotak kaca (blur + putih transparan) yang dipakai di banyak tempat.
   Widget _glass({
     required Widget child,
     double radius = 20,
@@ -231,16 +208,12 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // ---------------------------------------------------------------
-  // Header: logo, lonceng, dan menu profil
-  // ---------------------------------------------------------------
   Widget _buildLogo() {
     return Transform.translate(
-      offset: const Offset(-30.0, -23.0), // Geser ke kiri dan ke atas
+      offset: const Offset(-30.0, -23.0),
       child: Image.asset(
         'assets/images/logo_header.png',
         height: 60,
-        // Kalau gambar belum ada, tampilkan logo sementara.
         errorBuilder: (context, error, stackTrace) {
           return const Row(
             mainAxisSize: MainAxisSize.min,
@@ -259,8 +232,6 @@ class _HomePageState extends State<HomePage> {
     return GestureDetector(
       onTap: () {
         setState(() {
-          // Saat bel diklik, notifikasi dianggap sudah dibaca,
-          // jadi titik merahnya hilang.
           hasNotification = false;
         });
         _showMessage('Belum ada notifikasi');
@@ -277,7 +248,6 @@ class _HomePageState extends State<HomePage> {
           alignment: Alignment.center,
           children: [
             const Icon(Icons.notifications_none, color: _textDark, size: 22),
-            // Titik merah hanya muncul kalau hasNotification bernilai true.
             if (hasNotification)
               Positioned(
                 top: 9,
@@ -339,10 +309,7 @@ class _HomePageState extends State<HomePage> {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        // Logo di sebelah kiri
         _buildLogo(),
-
-        // Geser posisi bell dan profil ke atas dengan Transform.translate
         Transform.translate(
           offset: const Offset(0, -8),
           child: Padding(
@@ -360,9 +327,6 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // ---------------------------------------------------------------
-  // Sapaan
-  // ---------------------------------------------------------------
   Widget _buildGreeting() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -384,17 +348,10 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // ---------------------------------------------------------------
-  // Kartu "Hari Bahagia": tanggal, progres tugas, pesan semangat
-  // ---------------------------------------------------------------
-
   Widget _buildBannerCard() {
-    // Hitung tugas yang sudah selesai.
     final doneTasks = _tasks.where((task) => task.done).length;
     final totalTasks = _tasks.length;
-
     final progress = totalTasks == 0 ? 0.0 : doneTasks / totalTasks;
-
     final percent = (progress * 100).round();
 
     return Container(
@@ -412,11 +369,11 @@ class _HomePageState extends State<HomePage> {
         ],
       ),
       child: _weddingDate == null
-          ? Column(
+          ? const Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SizedBox(height: 12),
-                const Center(
+                SizedBox(height: 12),
+                Center(
                   child: Column(
                     children: [
                       Icon(
@@ -514,9 +471,6 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // ---------------------------------------------------------------
-  // Judul bagian + "Lihat Semua"
-  // ---------------------------------------------------------------
   Widget _sectionHeader(String title, {String? action}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -533,7 +487,9 @@ class _HomePageState extends State<HomePage> {
         if (action != null)
           GestureDetector(
             onTap: () {
-              _showMessage('$action (segera hadir)');
+              setState(() {
+                _menuOpen = true;
+              });
             },
             child: Text(
               action,
@@ -544,9 +500,6 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // ---------------------------------------------------------------
-  // Kotak fitur (dipakai di Fitur Cepat dan menu Lainnya)
-  // ---------------------------------------------------------------
   Widget _featureTile(IconData icon, String label) {
     return _glass(
       radius: 16,
@@ -583,20 +536,13 @@ class _HomePageState extends State<HomePage> {
   Widget _buildQuickFeatures() {
     return Row(
       children: [
-        _quickItem(Icons.search, 'Cari Layanan'),
-        const SizedBox(width: 10),
-        _quickItem(Icons.monetization_on_outlined, 'Tabungan'),
-        const SizedBox(width: 10),
-        _quickItem(Icons.headset_mic_outlined, 'Asisten'),
+        _quickItem(Icons.calendar_month_outlined, 'Rencana'),
         const SizedBox(width: 10),
         _quickItem(Icons.event_note_outlined, 'Status Booking'),
       ],
     );
   }
 
-  // ---------------------------------------------------------------
-  // Tugas Mendatang
-  // ---------------------------------------------------------------
   Widget _buildTaskRow(_Task task) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 8, 12, 4),
@@ -709,9 +655,6 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // ---------------------------------------------------------------
-  // Navigasi bawah (kaca)
-  // ---------------------------------------------------------------
   Widget _navItem(
     IconData icon,
     String label,
@@ -752,11 +695,11 @@ class _HomePageState extends State<HomePage> {
           _navItem(Icons.home_outlined, 'Beranda', true, () {
             navigateToBottomTab(context, AppRoutes.home, isCurrent: true);
           }),
-          _navItem(Icons.calendar_month_outlined, 'Rencana', false, () {
-            navigateToBottomTab(context, AppRoutes.rencana);
+          _navItem(Icons.search, 'Cari Layanan', false, () {
+            navigateToBottomTab(context, AppRoutes.pencarian);
           }),
-          _navItem(Icons.chat_bubble_outline, 'Chat', false, () {
-            navigateToBottomTab(context, AppRoutes.chat);
+          _navItem(Icons.monetization_on_outlined, 'Tabungan', false, () {
+            navigateToBottomTab(context, AppRoutes.tabungan);
           }),
           _navItem(Icons.person_outline, 'User', false, () {
             navigateToBottomTab(context, AppRoutes.user);
@@ -766,9 +709,6 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // ---------------------------------------------------------------
-  // Menu "Lainnya": panel kaca berisi kotak-kotak fitur
-  // ---------------------------------------------------------------
   Widget _buildMenuPanel() {
     return _glass(
       radius: 28,
@@ -777,10 +717,10 @@ class _HomePageState extends State<HomePage> {
         children: [
           Expanded(
             child: GridView.count(
-              crossAxisCount: 4,
+              crossAxisCount: 2,
               mainAxisSpacing: 10,
               crossAxisSpacing: 10,
-              childAspectRatio: 0.85,
+              childAspectRatio: 1.4,
               children: _menuItems.map((item) {
                 return GestureDetector(
                   onTap: () => _handleMenuTap(item.label),
@@ -811,7 +751,6 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // Tampilan saat menu User terbuka: sapaan, kartu, lalu panel menu.
   Widget _buildMenuView() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
@@ -828,7 +767,6 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // Tampilan Home biasa (bisa di-scroll).
   Widget _buildHomeScroll() {
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 110),
@@ -853,21 +791,16 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // ---------------------------------------------------------------
-  // Halaman
-  // ---------------------------------------------------------------
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFFBF1EE),
       body: Stack(
         children: [
-          // Latar: gradien krem ke pink + bunga (hasil ekspor Figma).
           Positioned.fill(
             child: Image.asset(
               'assets/images/home.png',
               fit: BoxFit.cover,
-              // Kalau gambar belum ada, pakai gradien sederhana.
               errorBuilder: (context, error, stackTrace) {
                 return Container(
                   decoration: const BoxDecoration(
@@ -884,7 +817,6 @@ class _HomePageState extends State<HomePage> {
           SafeArea(
             child: Column(
               children: [
-                // Padding kanan dihapus agar header bisa mentok kiri
                 Padding(
                   padding: const EdgeInsets.only(top: 16, bottom: 12, left: 16),
                   child: _buildHeader(),
@@ -895,7 +827,6 @@ class _HomePageState extends State<HomePage> {
               ],
             ),
           ),
-          // Navigasi bawah mengambang (disembunyikan saat menu Lainnya terbuka).
           if (!_menuOpen)
             Align(
               alignment: Alignment.bottomCenter,
@@ -907,6 +838,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
             ),
+          if (!_menuOpen) const FloatingChatBubble(),
         ],
       ),
     );

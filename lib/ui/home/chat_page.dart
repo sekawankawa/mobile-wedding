@@ -12,7 +12,6 @@ import '../vendor/vendor_navigation.dart';
 import 'detail_chat_page.dart';
 import '../asisten/asisten_page.dart';
 
-
 class ChatPage extends StatefulWidget {
   const ChatPage({super.key});
 
@@ -29,7 +28,6 @@ class _ChatPageState extends State<ChatPage> {
   static const String _serif = 'PlayfairDisplay';
 
   final TextEditingController _searchController = TextEditingController();
-
 
   bool _isVendor = false;
   final ChatSocket _socket = ChatSocket();
@@ -92,30 +90,6 @@ class _ChatPageState extends State<ChatPage> {
     super.dispose();
   }
 
-  // ============================================================
-  // TODO BACKEND 4:
-  // MENGAMBIL DAFTAR PERCAKAPAN DARI BACKEND (HTTP GET)
-  //
-  // Asumsi response:
-  // {
-  //   "data": [
-  //     {
-  //       "id": 1,
-  //       "name": "The Royale Hall",
-  //       "category": "Rani · Venue · Tegal",
-  //       "message": "Sudah, Kak, termasuk venue...",
-  //       "time": "09.44",
-  //       "unreadCount": 1,
-  //       "initial": "TR",
-  //       "type": "vendor",
-  //       "isUnread": true
-  //     }
-  //   ]
-  // }
-  //
-  // Sesuaikan nama field dengan response API milikmu.
-  // ============================================================
-
   Future<void> _fetchConversations({bool silent = false}) async {
     if (!mounted) return;
     if (!silent) {
@@ -159,7 +133,9 @@ class _ChatPageState extends State<ChatPage> {
               ? (plan['weddingDate']?.toString().split('T').first ?? 'Pelanggan')
               : (vendor['city'] ?? 'Vendor').toString(),
           message: (lastMessage['content'] ??
-                  (lastMessage['type'] == 'image' ? 'Mengirim gambar' : 'Belum ada pesan'))
+                  (lastMessage['type'] == 'image'
+                      ? 'Mengirim gambar'
+                      : 'Belum ada pesan'))
               .toString(),
           time: time,
           initial: _makeInitial(name),
@@ -459,13 +435,13 @@ class _ChatPageState extends State<ChatPage> {
   Widget _buildAssistantCard() {
     return GestureDetector(
       onTap: () {
-  Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (context) => const AsistenPage(),
-    ),
-  );
-},
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const AsistenPage(),
+          ),
+        );
+      },
       child: _glass(
         radius: 13,
         padding: const EdgeInsets.all(10),
@@ -502,13 +478,13 @@ class _ChatPageState extends State<ChatPage> {
               ),
             ),
             const SizedBox(width: 5),
-            Column(
+            const Column(
               children: [
-                const Text(
+                Text(
                   '09.42',
                   style: TextStyle(fontSize: 7, color: _hint),
                 ),
-                const SizedBox(height: 8),
+                SizedBox(height: 8),
                 Icon(Icons.chevron_right, color: _rose, size: 18),
               ],
             ),
@@ -769,10 +745,10 @@ class _ChatPageState extends State<ChatPage> {
             () => navigateToBottomTab(context, AppRoutes.home),
           ),
           _navItem(
-            Icons.calendar_month_outlined,
-            'Rencana',
+            Icons.search,
+            'Cari Layanan',
             false,
-            () => navigateToBottomTab(context, AppRoutes.rencana),
+            () => navigateToBottomTab(context, AppRoutes.pencarian),
           ),
           _navItem(
             Icons.chat_bubble_outline,

@@ -7,8 +7,8 @@ import '../services/auth_service.dart';
 import '../services/session.dart' as app_session;
 import '../services/wedding_feature_service.dart';
 import 'bottom_navigation.dart';
-import 'login_page.dart';
 import 'form/my_bookings_page.dart';
+import 'login_page.dart';
 import 'notifikasi/notifications_page.dart';
 
 class UserPage extends StatefulWidget {
@@ -309,6 +309,16 @@ class _UserPageState extends State<UserPage> {
                 _buildBottomNav(),
               ],
             ),
+          ),
+
+          FloatingChatBubble(
+            onTap: widget.onChatTap ??
+                () {
+                  if (ModalRoute.of(context)?.settings.name == AppRoutes.chat) {
+                    return;
+                  }
+                  Navigator.of(context).pushNamed(AppRoutes.chat);
+                },
           ),
         ],
       ),
@@ -1279,19 +1289,17 @@ class _UserPageState extends State<UserPage> {
           ),
 
           _navItem(
-            Icons.calendar_month_outlined,
-            'Rencana',
+            Icons.search,
+            'Cari Layanan',
             false,
-            widget.onRencanaTap ??
-                () => navigateToBottomTab(context, AppRoutes.rencana),
+            () => navigateToBottomTab(context, AppRoutes.pencarian),
           ),
 
           _navItem(
-            Icons.chat_bubble_outline,
-            'Chat',
+            Icons.monetization_on_outlined,
+            'Tabungan',
             false,
-            widget.onChatTap ??
-                () => navigateToBottomTab(context, AppRoutes.chat),
+            () => navigateToBottomTab(context, AppRoutes.tabungan),
           ),
 
           _navItem(

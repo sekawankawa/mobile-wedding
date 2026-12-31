@@ -31,6 +31,7 @@ class _PencarianPageState extends State<PencarianPage> {
   String? _error;
   BrowseResult? _data;
   String _mode = 'package'; // 'package' | 'item'
+  bool _navigatingHome = false;
 
   int get _budget => _data?.budget ?? 0;
   List<WeddingPackage> get _packages => _data?.allPackages ?? const [];
@@ -57,6 +58,17 @@ class _PencarianPageState extends State<PencarianPage> {
       if (mounted) setState(() => _error = 'Gagal memuat paket & layanan.');
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  void _handleBack() {
+    if (_navigatingHome) return;
+    final nav = Navigator.of(context);
+    if (nav.canPop()) {
+      nav.pop();
+    } else {
+      _navigatingHome = true;
+      navigateToBottomTab(context, AppRoutes.home);
     }
   }
 
@@ -735,7 +747,8 @@ class _PencarianPageState extends State<PencarianPage> {
         _buildEmptyOrInitialState(
           icon: Icons.search_off_outlined,
           title: 'Belum ada yang cocok',
-          subtitle: 'Belum ada paket atau layanan yang pas dengan impianmu. Coba ubah anggaran atau tema di halaman Rencana.',
+          subtitle:
+              'Belum ada paket atau layanan yang pas dengan impianmu. Coba ubah anggaran atau tema di halaman Rencana.',
         )
       else ...[
         if (d.aiPackages.isNotEmpty) ...[
@@ -845,11 +858,11 @@ class _PencarianPageState extends State<PencarianPage> {
           _navItem(Icons.home_outlined, 'Beranda', false, () {
             navigateToBottomTab(context, AppRoutes.home);
           }),
-          _navItem(Icons.calendar_month_outlined, 'Rencana', true, () {
-            navigateToBottomTab(context, AppRoutes.rencana);
+          _navItem(Icons.search, 'Cari Layanan', true, () {
+            navigateToBottomTab(context, AppRoutes.pencarian, isCurrent: true);
           }),
-          _navItem(Icons.chat_bubble_outline, 'Chat', false, () {
-            navigateToBottomTab(context, AppRoutes.chat);
+          _navItem(Icons.monetization_on_outlined, 'Tabungan', false, () {
+            navigateToBottomTab(context, AppRoutes.tabungan);
           }),
           _navItem(Icons.person_outline, 'User', false, () {
             navigateToBottomTab(context, AppRoutes.user);
@@ -861,98 +874,105 @@ class _PencarianPageState extends State<PencarianPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFFBF1EE),
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: Image.asset(
-              'assets/images/home.png',
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) {
-                return Container(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color(0xFFFCF4F0), Color(0xFFF3D6D0)],
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          _handleBack();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: const Color(0xFFFBF1EE),
+        body: Stack(
+          children: [
+            Positioned.fill(
+              child: Image.asset(
+                'assets/images/home.png',
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) {
+                  return Container(
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0xFFFCF4F0), Color(0xFFF3D6D0)],
+                      ),
                     ),
-                  ),
-                );
-              },
-            ),
-          ),
-          SafeArea(
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                  child: _buildHeader(),
-                ),
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 110),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            GestureDetector(
-                              onTap: () {
-                                Navigator.pop(context);
-                              },
-                              child: const Icon(
-                                Icons.arrow_back,
-                                size: 22,
-                                color: _brown,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            const Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Pencarian',
-                                    style: TextStyle(
-                                      fontFamily: _serif,
-                                      fontSize: 21,
-                                      color: _textDark,
-                                    ),
-                                  ),
-                                  Text(
-                                    'Rekomendasi AI dan semua paket & layanan',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      color: _hint,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 18),
-                        ..._buildBody(),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                child: _buildBottomNav(),
+                  );
+                },
               ),
             ),
-          ),
-        ],
+            SafeArea(
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                    child: _buildHeader(),
+                  ),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 110),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              GestureDetector(
+                                onTap: _handleBack,
+                                child: const Icon(
+                                  Icons.arrow_back,
+                                  size: 22,
+                                  color: _brown,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              const Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Pencarian',
+                                      style: TextStyle(
+                                        fontFamily: _serif,
+                                        fontSize: 21,
+                                        color: _textDark,
+                                      ),
+                                    ),
+                                    Text(
+                                      'Rekomendasi AI dan semua paket & layanan',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color: _hint,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 18),
+                          ..._buildBody(),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: _buildBottomNav(),
+                ),
+              ),
+            ),
+            const FloatingChatBubble(),
+          ],
+        ),
       ),
     );
   }
