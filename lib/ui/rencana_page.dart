@@ -11,6 +11,7 @@ import '../services/session.dart' as app_session;
 import '../services/wedding_feature_service.dart';
 import 'bottom_navigation.dart';
 import 'login_page.dart';
+import 'notifikasi/notification_bell.dart';
 import 'rencana/dream_form_card.dart';
 
 class _Task {
@@ -68,7 +69,6 @@ class _RencanaPageState extends State<RencanaPage> {
   final List<_Task> _tasks = [];
 
   String _selectedFilter = 'Semua';
-  bool hasNotification = true;
 
   @override
   void initState() {
@@ -144,8 +144,10 @@ class _RencanaPageState extends State<RencanaPage> {
       }
     } on ApiException catch (e) {
       debugPrint('Load plan & tasks error: ${e.message}');
+      _showMessage('Gagal memuat tugas: ${e.message}');
     } catch (e) {
       debugPrint('Load plan & tasks error: $e');
+      _showMessage('Gagal memuat tugas dari server');
     }
   }
 
@@ -230,21 +232,15 @@ class _RencanaPageState extends State<RencanaPage> {
     }
   }
 
-  // Memilih tanggal tugas.
-  Future<DateTime?> _pickTaskDate() async {
-    return await showDatePicker(
-      context: context,
-      initialDate: DateTime.now(),
-      firstDate: DateTime(2024),
-      lastDate: DateTime(2035),
-    );
-  }
+  // Menambah tugas baru.
+  Future<void> _addTask() => _showTaskDialog();
 
-  // Menambahkan tugas baru ke backend.
-  Future<void> _addTask() async {
-    final titleController = TextEditingController();
-    DateTime selectedDate = DateTime.now();
-    String selectedPriority = 'Penting';
+  // Dialog tambah / edit tugas. Kalau [task] diisi, dialog dalam mode edit.
+  Future<void> _showTaskDialog({_Task? task}) async {
+    final isEdit = task != null;
+    final titleController = TextEditingController(text: task?.title ?? '');
+    DateTime selectedDate = task?.date ?? DateTime.now();
+    String selectedPriority = task?.priority ?? 'Penting';
 
     await showDialog(
       context: context,
@@ -255,9 +251,9 @@ class _RencanaPageState extends State<RencanaPage> {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
               ),
-              title: const Text(
-                'Tambah Tugas',
-                style: TextStyle(fontFamily: _serif, color: _brown),
+              title: Text(
+                isEdit ? 'Edit Tugas' : 'Tambah Tugas',
+                style: const TextStyle(fontFamily: _serif, color: _brown),
               ),
               content: SingleChildScrollView(
                 child: Column(
@@ -283,11 +279,14 @@ class _RencanaPageState extends State<RencanaPage> {
                       title: const Text('Tanggal tugas'),
                       subtitle: Text(_formatDate(selectedDate)),
                       onTap: () async {
-                        final picked = await _pickTaskDate();
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: selectedDate,
+                          firstDate: DateTime(2024),
+                          lastDate: DateTime(2035),
+                        );
                         if (picked != null) {
-                          setDialogState(() {
-                            selectedDate = picked;
-                          });
+                          setDialogState(() => selectedDate = picked);
                         }
                       },
                     ),
@@ -312,9 +311,7 @@ class _RencanaPageState extends State<RencanaPage> {
                       ],
                       onChanged: (value) {
                         if (value != null) {
-                          setDialogState(() {
-                            selectedPriority = value;
-                          });
+                          setDialogState(() => selectedPriority = value);
                         }
                       },
                     ),
@@ -333,59 +330,22 @@ class _RencanaPageState extends State<RencanaPage> {
                   ),
                   onPressed: () async {
                     final title = titleController.text.trim();
-                    if (title.isEmpty) {
-                      return;
-                    }
+                    if (title.isEmpty) return;
 
                     Navigator.pop(dialogContext);
 
-                    try {
-                      var planId = await _validPlanId();
-                      if (planId == null) {
-                        final createdPlan =
-                            await WeddingFeatureService.saveOrUpdatePlan(
-                              title: 'Rencana Pernikahan',
-                              weddingDate: _weddingDate,
-                              totalBudget: 0,
-                            );
-                        planId = createdPlan['id'].toString();
-                      }
-
-                      final created = await ApiClient.post(
-                        '/tasks',
-                        body: {
-                          'planId': planId,
-                          'title': title,
-                          'dueDate': selectedDate.toUtc().toIso8601String(),
-                          'priority': _mapPriorityToBackend(selectedPriority),
-                        },
+                    if (isEdit) {
+                      await _updateTask(
+                        task,
+                        title,
+                        selectedDate,
+                        selectedPriority,
                       );
-
-                      final newId = created is Map<String, dynamic>
-                          ? created['id']?.toString()
-                          : null;
-
-                      if (mounted) {
-                        setState(() {
-                          _tasks.add(
-                            _Task(
-                              id: newId,
-                              title: title,
-                              date: selectedDate,
-                              priority: selectedPriority,
-                            ),
-                          );
-                        });
-                      }
-                      _showMessage('Tugas berhasil ditambahkan');
-                    } on ApiException catch (e) {
-                      _showMessage(e.message);
-                    } catch (e) {
-                      debugPrint('Create task error: $e');
-                      _showMessage('Gagal menyimpan tugas ke server');
+                    } else {
+                      await _createTask(title, selectedDate, selectedPriority);
                     }
                   },
-                  child: const Text('Simpan'),
+                  child: Text(isEdit ? 'Simpan perubahan' : 'Simpan'),
                 ),
               ],
             );
@@ -395,6 +355,74 @@ class _RencanaPageState extends State<RencanaPage> {
     );
 
     titleController.dispose();
+  }
+
+  Future<void> _createTask(String title, DateTime date, String priority) async {
+    try {
+      var planId = await _validPlanId();
+      if (planId == null) {
+        final createdPlan = await WeddingFeatureService.saveOrUpdatePlan(
+          title: 'Rencana Pernikahan',
+          weddingDate: _weddingDate,
+          totalBudget: 0,
+        );
+        planId = createdPlan['id'].toString();
+      }
+
+      await ApiClient.post(
+        '/tasks',
+        body: {
+          'planId': planId,
+          'title': title,
+          'dueDate': date.toUtc().toIso8601String(),
+          'priority': _mapPriorityToBackend(priority),
+        },
+      );
+
+      // Muat ulang dari server: yang tampil = yang benar-benar tersimpan.
+      await _loadPlanAndTasks();
+      _showMessage('Tugas berhasil ditambahkan');
+    } on ApiException catch (e) {
+      _showMessage(e.message);
+    } catch (e) {
+      debugPrint('Create task error: $e');
+      _showMessage('Gagal menyimpan tugas ke server');
+    }
+  }
+
+  Future<void> _updateTask(
+    _Task task,
+    String title,
+    DateTime date,
+    String priority,
+  ) async {
+    if (task.id == null) {
+      _showMessage('Tugas ini belum tersimpan di server. Muat ulang halaman.');
+      return;
+    }
+    try {
+      await ApiClient.patch(
+        '/tasks/${task.id}',
+        body: {
+          'title': title,
+          'dueDate': date.toUtc().toIso8601String(),
+          'priority': _mapPriorityToBackend(priority),
+        },
+      );
+      if (mounted) {
+        setState(() {
+          task.title = title;
+          task.date = date;
+          task.priority = priority;
+        });
+      }
+      _showMessage('Tugas diperbarui');
+    } on ApiException catch (e) {
+      _showMessage(e.message);
+    } catch (e) {
+      debugPrint('Update task error: $e');
+      _showMessage('Gagal memperbarui tugas');
+    }
   }
 
   Future<void> _toggleTaskStatus(_Task task, bool newValue) async {
@@ -483,42 +511,7 @@ class _RencanaPageState extends State<RencanaPage> {
 
   // Tombol notifikasi sama seperti HomePage.
   Widget _buildBell() {
-    return GestureDetector(
-      onTap: () {
-        setState(() {
-          hasNotification = false;
-        });
-        _showMessage('Belum ada notifikasi');
-      },
-      child: Container(
-        width: 40,
-        height: 40,
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          shape: BoxShape.circle,
-          boxShadow: [BoxShadow(color: Color(0x22000000), blurRadius: 8)],
-        ),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            const Icon(Icons.notifications_none, color: _textDark, size: 22),
-            if (hasNotification)
-              Positioned(
-                top: 9,
-                right: 10,
-                child: Container(
-                  width: 8,
-                  height: 8,
-                  decoration: const BoxDecoration(
-                    color: Colors.red,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
+    return const NotificationBell(size: 40, iconSize: 22);
   }
 
   // Menu profil sama seperti HomePage.
@@ -619,18 +612,53 @@ class _RencanaPageState extends State<RencanaPage> {
     );
   }
 
-  Widget _buildTitle() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: const [
-        Text(
-          'Rencana Pernikahan',
-          style: TextStyle(fontFamily: _serif, fontSize: 25, color: _textDark),
+  // Tombol kembali: ke halaman sebelumnya, atau ke Beranda kalau tidak ada.
+  Widget _buildBackButton() {
+    return GestureDetector(
+      onTap: () {
+        if (Navigator.of(context).canPop()) {
+          Navigator.of(context).pop();
+        } else {
+          navigateToBottomTab(context, AppRoutes.home);
+        }
+      },
+      child: Container(
+        width: 34,
+        height: 34,
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          shape: BoxShape.circle,
+          boxShadow: [BoxShadow(color: Color(0x22000000), blurRadius: 8)],
         ),
-        SizedBox(height: 3),
-        Text(
-          'Selangkah lebih dekat ke hari bahagia',
-          style: TextStyle(fontSize: 11, color: _hint),
+        child: const Icon(Icons.arrow_back_ios_new, size: 16, color: _textDark),
+      ),
+    );
+  }
+
+  Widget _buildTitle() {
+    return Row(
+      children: [
+        _buildBackButton(),
+        const SizedBox(width: 12),
+        const Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Rencana Pernikahan',
+                style: TextStyle(
+                  fontFamily: _serif,
+                  fontSize: 25,
+                  color: _textDark,
+                ),
+              ),
+              SizedBox(height: 3),
+              Text(
+                'Selangkah lebih dekat ke hari bahagia',
+                style: TextStyle(fontSize: 11, color: _hint),
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -766,68 +794,74 @@ class _RencanaPageState extends State<RencanaPage> {
     );
   }
 
-  // Satu baris tugas.
+  // Satu baris tugas. Ketuk untuk mengedit.
   Widget _buildTaskItem(_Task task) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          Checkbox(
-            value: task.done,
-            shape: const CircleBorder(),
-            activeColor: _rose,
-            side: const BorderSide(color: _textDark, width: 1.2),
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            visualDensity: VisualDensity.compact,
-            onChanged: (value) {
-              _toggleTaskStatus(task, value ?? false);
-            },
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  task.title,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: _textDark,
-                    decoration: task.done ? TextDecoration.lineThrough : null,
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _showTaskDialog(task: task),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: [
+            Checkbox(
+              value: task.done,
+              shape: const CircleBorder(),
+              activeColor: _rose,
+              side: const BorderSide(color: _textDark, width: 1.2),
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.compact,
+              onChanged: (value) {
+                _toggleTaskStatus(task, value ?? false);
+              },
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    task.title,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: _textDark,
+                      decoration: task.done ? TextDecoration.lineThrough : null,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 5),
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.calendar_month_outlined,
-                      size: 12,
-                      color: _hint,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      _formatDate(task.date),
-                      style: const TextStyle(fontSize: 10, color: _hint),
-                    ),
-                  ],
-                ),
-              ],
+                  const SizedBox(height: 5),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.calendar_month_outlined,
+                        size: 12,
+                        color: _hint,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        _formatDate(task.date),
+                        style: const TextStyle(fontSize: 10, color: _hint),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              task.priority,
-              textAlign: TextAlign.end,
-              style: const TextStyle(fontSize: 9, color: _rose),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                task.priority,
+                textAlign: TextAlign.end,
+                style: const TextStyle(fontSize: 9, color: _rose),
+              ),
             ),
-          ),
-        ],
+            const SizedBox(width: 6),
+            const Icon(Icons.edit_outlined, size: 16, color: _hint),
+          ],
+        ),
       ),
     );
   }

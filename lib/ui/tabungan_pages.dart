@@ -7,6 +7,7 @@ import '../services/api_client.dart';
 import '../services/session.dart' as app_session;
 import '../services/wedding_feature_service.dart';
 import 'bottom_navigation.dart';
+import 'notifikasi/notification_bell.dart';
 
 class TabunganPage extends StatefulWidget {
   const TabunganPage({super.key});
@@ -23,8 +24,7 @@ class _TabunganPageState extends State<TabunganPage> {
   static const Color _hint = Color(0xFF9A8985);
   static const String _serif = 'PlayfairDisplay';
 
-  final TextEditingController _budgetController =
-      TextEditingController();
+  final TextEditingController _budgetController = TextEditingController();
 
   String _planTitle = 'Tabungan pernikahan Nadia & Arif';
 
@@ -52,10 +52,7 @@ class _TabunganPageState extends State<TabunganPage> {
   // ============================================================
 
   int get _totalSavings {
-    return _records.fold(
-      0,
-      (sum, item) => sum + item.amount,
-    );
+    return _records.fold(0, (sum, item) => sum + item.amount);
   }
 
   String _formatRupiah(int amount) {
@@ -201,7 +198,10 @@ class _TabunganPageState extends State<TabunganPage> {
       final data = _unwrapResponse(response);
 
       if (data is! Map) {
-        throw ApiException('Format data tabungan dari server tidak valid.', 500);
+        throw ApiException(
+          'Format data tabungan dari server tidak valid.',
+          500,
+        );
       }
 
       final history = data['history'] is List
@@ -224,7 +224,7 @@ class _TabunganPageState extends State<TabunganPage> {
         final rawDate = item['contributedAt'];
         final date = rawDate != null
             ? (DateTime.tryParse(rawDate.toString())?.toLocal() ??
-                DateTime.now())
+                  DateTime.now())
             : DateTime.now();
 
         loadedRecords.add(
@@ -334,19 +334,14 @@ class _TabunganPageState extends State<TabunganPage> {
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: BackdropFilter(
-        filter: ImageFilter.blur(
-          sigmaX: 10,
-          sigmaY: 10,
-        ),
+        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
         child: Container(
           width: double.infinity,
           padding: padding,
           decoration: BoxDecoration(
             color: const Color(0x99FFFFFF),
             borderRadius: BorderRadius.circular(radius),
-            border: Border.all(
-              color: const Color(0x99FFFFFF),
-            ),
+            border: Border.all(color: const Color(0x99FFFFFF)),
           ),
           child: child,
         ),
@@ -365,34 +360,20 @@ class _TabunganPageState extends State<TabunganPage> {
           errorBuilder: (context, error, stackTrace) {
             return const Text(
               'wedding+',
-              style: TextStyle(
-                fontFamily: _serif,
-                fontSize: 23,
-                color: _rose,
-              ),
+              style: TextStyle(fontFamily: _serif, fontSize: 23, color: _rose),
             );
           },
         ),
         const Spacer(),
-        _headerButton(
-          Icons.notifications_none,
-          () => _showMessage('Belum ada notifikasi'),
-          notification: true,
-        ),
+        const NotificationBell(size: 34, iconSize: 19),
         const SizedBox(width: 7),
         Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 7,
-            vertical: 5,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
           decoration: BoxDecoration(
             color: Colors.white.withValues(alpha: 0.9),
             borderRadius: BorderRadius.circular(25),
             boxShadow: [
-              BoxShadow(
-                color: _brown.withValues(alpha: 0.12),
-                blurRadius: 10,
-              ),
+              BoxShadow(color: _brown.withValues(alpha: 0.12), blurRadius: 10),
             ],
           ),
           child: Row(
@@ -400,18 +381,10 @@ class _TabunganPageState extends State<TabunganPage> {
               const CircleAvatar(
                 radius: 11,
                 backgroundColor: _pink,
-                child: Icon(
-                  Icons.person,
-                  size: 15,
-                  color: Colors.white,
-                ),
+                child: Icon(Icons.person, size: 15, color: Colors.white),
               ),
               const SizedBox(width: 5),
-              const Icon(
-                Icons.keyboard_arrow_down,
-                size: 17,
-                color: _textDark,
-              ),
+              const Icon(Icons.keyboard_arrow_down, size: 17, color: _textDark),
             ],
           ),
         ),
@@ -419,13 +392,16 @@ class _TabunganPageState extends State<TabunganPage> {
     );
   }
 
-  Widget _headerButton(
-    IconData icon,
-    VoidCallback onTap, {
-    bool notification = false,
-  }) {
+  // Tombol kembali: ke halaman sebelumnya, atau ke Beranda kalau tidak ada.
+  Widget _buildBackButton() {
     return GestureDetector(
-      onTap: onTap,
+      onTap: () {
+        if (Navigator.of(context).canPop()) {
+          Navigator.of(context).pop();
+        } else {
+          navigateToBottomTab(context, AppRoutes.home);
+        }
+      },
       child: Container(
         width: 34,
         height: 34,
@@ -433,57 +409,37 @@ class _TabunganPageState extends State<TabunganPage> {
           color: Colors.white,
           shape: BoxShape.circle,
           boxShadow: [
-            BoxShadow(
-              color: _brown.withValues(alpha: 0.12),
-              blurRadius: 10,
-            ),
+            BoxShadow(color: _brown.withValues(alpha: 0.12), blurRadius: 10),
           ],
         ),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 19,
-              color: _textDark,
-            ),
-            if (notification)
-              Positioned(
-                top: 7,
-                right: 8,
-                child: Container(
-                  width: 6,
-                  height: 6,
-                  decoration: const BoxDecoration(
-                    color: Colors.red,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ),
-          ],
-        ),
+        child: const Icon(Icons.arrow_back_ios_new, size: 16, color: _textDark),
       ),
     );
   }
 
   Widget _buildTitle() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: const [
-        Text(
-          'Tabungan Bersama',
-          style: TextStyle(
-            fontFamily: _serif,
-            fontSize: 23,
-            color: _textDark,
-          ),
-        ),
-        SizedBox(height: 3),
-        Text(
-          'Catat langkah kecil menuju hari bahagia',
-          style: TextStyle(
-            fontSize: 11,
-            color: _hint,
+    return Row(
+      children: [
+        _buildBackButton(),
+        const SizedBox(width: 12),
+        const Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Tabungan Bersama',
+                style: TextStyle(
+                  fontFamily: _serif,
+                  fontSize: 23,
+                  color: _textDark,
+                ),
+              ),
+              SizedBox(height: 3),
+              Text(
+                'Catat langkah kecil menuju hari bahagia',
+                style: TextStyle(fontSize: 11, color: _hint),
+              ),
+            ],
           ),
         ),
       ],
@@ -502,17 +458,10 @@ class _TabunganPageState extends State<TabunganPage> {
               Expanded(
                 child: Text(
                   _planTitle,
-                  style: const TextStyle(
-                    fontSize: 10,
-                    color: _hint,
-                  ),
+                  style: const TextStyle(fontSize: 10, color: _hint),
                 ),
               ),
-              const Icon(
-                Icons.favorite_border,
-                color: _rose,
-                size: 18,
-              ),
+              const Icon(Icons.favorite_border, color: _rose, size: 18),
             ],
           ),
           const SizedBox(height: 5),
@@ -530,17 +479,11 @@ class _TabunganPageState extends State<TabunganPage> {
             children: [
               const Text(
                 'Total nominal tercatat bersama',
-                style: TextStyle(
-                  fontSize: 10,
-                  color: _hint,
-                ),
+                style: TextStyle(fontSize: 10, color: _hint),
               ),
               Text(
                 '${_records.length} pencatat${_records.length > 1 ? 'an' : ''}',
-                style: const TextStyle(
-                  fontSize: 9,
-                  color: _rose,
-                ),
+                style: const TextStyle(fontSize: 9, color: _rose),
               ),
             ],
           ),
@@ -558,11 +501,7 @@ class _TabunganPageState extends State<TabunganPage> {
         children: [
           Row(
             children: [
-              const Icon(
-                Icons.people_outline,
-                size: 17,
-                color: _rose,
-              ),
+              const Icon(Icons.people_outline, size: 17, color: _rose),
               const SizedBox(width: 6),
               const Expanded(
                 child: Text(
@@ -576,9 +515,7 @@ class _TabunganPageState extends State<TabunganPage> {
               ),
               GestureDetector(
                 onTap: () {
-                  _showMessage(
-                    'Fitur undang pasangan segera hadir',
-                  );
+                  _showMessage('Fitur undang pasangan segera hadir');
                 },
                 child: Container(
                   padding: const EdgeInsets.symmetric(
@@ -604,11 +541,7 @@ class _TabunganPageState extends State<TabunganPage> {
           const SizedBox(height: 9),
           const Text(
             'Pasangan yang diundang dapat mencatat dan memantau satu tabungan yang sama.',
-            style: TextStyle(
-              fontSize: 10,
-              height: 1.5,
-              color: _hint,
-            ),
+            style: TextStyle(fontSize: 10, height: 1.5, color: _hint),
           ),
         ],
       ),
@@ -618,19 +551,13 @@ class _TabunganPageState extends State<TabunganPage> {
   Widget _buildInputCard() {
     return _glass(
       radius: 12,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 14,
-        vertical: 9,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
             'Nominal yang ingin dicatat',
-            style: TextStyle(
-              fontSize: 9,
-              color: _hint,
-            ),
+            style: TextStyle(fontSize: 9, color: _hint),
           ),
           Row(
             children: [
@@ -647,18 +574,11 @@ class _TabunganPageState extends State<TabunganPage> {
                 child: TextField(
                   controller: _budgetController,
                   keyboardType: TextInputType.number,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                  ],
-                  style: const TextStyle(
-                    fontSize: 16,
-                    color: _textDark,
-                  ),
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  style: const TextStyle(fontSize: 16, color: _textDark),
                   decoration: const InputDecoration(
                     hintText: '0',
-                    hintStyle: TextStyle(
-                      color: _hint,
-                    ),
+                    hintStyle: TextStyle(color: _hint),
                     border: InputBorder.none,
                     isDense: true,
                     contentPadding: EdgeInsets.zero,
@@ -687,18 +607,10 @@ class _TabunganPageState extends State<TabunganPage> {
                   color: Colors.white,
                 ),
               )
-            : const Icon(
-                Icons.add,
-                size: 18,
-              ),
+            : const Icon(Icons.add, size: 18),
         label: Text(
-          _isSaving
-              ? 'Menyimpan...'
-              : 'Catat Tabungan',
-          style: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
+          _isSaving ? 'Menyimpan...' : 'Catat Tabungan',
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
         ),
         style: ElevatedButton.styleFrom(
           backgroundColor: _rose,
@@ -717,9 +629,7 @@ class _TabunganPageState extends State<TabunganPage> {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(20),
-          child: CircularProgressIndicator(
-            color: _rose,
-          ),
+          child: CircularProgressIndicator(color: _rose),
         ),
       );
     }
@@ -730,26 +640,16 @@ class _TabunganPageState extends State<TabunganPage> {
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            const Icon(
-              Icons.error_outline,
-              color: _rose,
-              size: 25,
-            ),
+            const Icon(Icons.error_outline, color: _rose, size: 25),
             const SizedBox(height: 7),
             const Text(
               'Gagal memuat riwayat tabungan',
-              style: TextStyle(
-                fontSize: 11,
-                color: _textDark,
-              ),
+              style: TextStyle(fontSize: 11, color: _textDark),
             ),
             const SizedBox(height: 8),
             TextButton(
               onPressed: _fetchTabungan,
-              child: const Text(
-                'Coba Lagi',
-                style: TextStyle(color: _rose),
-              ),
+              child: const Text('Coba Lagi', style: TextStyle(color: _rose)),
             ),
           ],
         ),
@@ -763,10 +663,7 @@ class _TabunganPageState extends State<TabunganPage> {
         child: const Center(
           child: Text(
             'Belum ada catatan tabungan',
-            style: TextStyle(
-              fontSize: 10,
-              color: _hint,
-            ),
+            style: TextStyle(fontSize: 10, color: _hint),
           ),
         ),
       );
@@ -779,17 +676,12 @@ class _TabunganPageState extends State<TabunganPage> {
           final record = _records[index];
 
           return Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 10,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
               border: index == _records.length - 1
                   ? null
                   : Border(
-                      bottom: BorderSide(
-                        color: _pink.withValues(alpha: 0.5),
-                      ),
+                      bottom: BorderSide(color: _pink.withValues(alpha: 0.5)),
                     ),
             ),
             child: Row(
@@ -822,20 +714,14 @@ class _TabunganPageState extends State<TabunganPage> {
                       const SizedBox(height: 3),
                       Text(
                         '${record.date} · ${record.time}',
-                        style: const TextStyle(
-                          fontSize: 8,
-                          color: _hint,
-                        ),
+                        style: const TextStyle(fontSize: 8, color: _hint),
                       ),
                     ],
                   ),
                 ),
                 Text(
                   'Oleh ${record.owner}',
-                  style: const TextStyle(
-                    fontSize: 8,
-                    color: _hint,
-                  ),
+                  style: const TextStyle(fontSize: 8, color: _hint),
                 ),
               ],
             ),
@@ -863,20 +749,14 @@ class _TabunganPageState extends State<TabunganPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              icon,
-              size: 26,
-              color: selected ? _textDark : _hint,
-            ),
+            Icon(icon, size: 26, color: selected ? _textDark : _hint),
             const SizedBox(height: 2),
             Text(
               label,
               style: TextStyle(
                 fontSize: 10,
                 color: selected ? _textDark : _hint,
-                decoration: selected
-                    ? TextDecoration.underline
-                    : null,
+                decoration: selected ? TextDecoration.underline : null,
               ),
             ),
           ],
@@ -888,10 +768,7 @@ class _TabunganPageState extends State<TabunganPage> {
   Widget _buildBottomNav() {
     return _glass(
       radius: 28,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: 10,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
@@ -948,10 +825,7 @@ class _TabunganPageState extends State<TabunganPage> {
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [
-                        Color(0xFFFCF4F0),
-                        Color(0xFFF3D6D0),
-                      ],
+                      colors: [Color(0xFFFCF4F0), Color(0xFFF3D6D0)],
                     ),
                   ),
                 );
@@ -963,23 +837,13 @@ class _TabunganPageState extends State<TabunganPage> {
             child: Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    20,
-                    8,
-                    20,
-                    8,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
                   child: _buildHeader(),
                 ),
 
                 Expanded(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(
-                      22,
-                      4,
-                      22,
-                      110,
-                    ),
+                    padding: const EdgeInsets.fromLTRB(22, 4, 22, 110),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -1016,19 +880,12 @@ class _TabunganPageState extends State<TabunganPage> {
 
                         const Row(
                           children: [
-                            Icon(
-                              Icons.info_outline,
-                              size: 12,
-                              color: _hint,
-                            ),
+                            Icon(Icons.info_outline, size: 12, color: _hint),
                             SizedBox(width: 5),
                             Expanded(
                               child: Text(
                                 'Hanya pencatatan, bukan penyimpanan atau pemindahan uang.',
-                                style: TextStyle(
-                                  fontSize: 8,
-                                  color: _hint,
-                                ),
+                                style: TextStyle(fontSize: 8, color: _hint),
                               ),
                             ),
                           ],
@@ -1037,8 +894,7 @@ class _TabunganPageState extends State<TabunganPage> {
                         const SizedBox(height: 15),
 
                         Row(
-                          mainAxisAlignment:
-                              MainAxisAlignment.spaceBetween,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             const Text(
                               'Riwayat pencatatan',
@@ -1050,10 +906,7 @@ class _TabunganPageState extends State<TabunganPage> {
                             ),
                             Text(
                               '${_records.length} catatan',
-                              style: const TextStyle(
-                                fontSize: 9,
-                                color: _hint,
-                              ),
+                              style: const TextStyle(fontSize: 9, color: _hint),
                             ),
                           ],
                         ),
@@ -1074,12 +927,7 @@ class _TabunganPageState extends State<TabunganPage> {
             child: SafeArea(
               top: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  16,
-                  0,
-                  16,
-                  12,
-                ),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                 child: _buildBottomNav(),
               ),
             ),
