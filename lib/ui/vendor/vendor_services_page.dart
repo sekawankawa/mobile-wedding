@@ -1,10 +1,12 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 
-import 'vendor_service_detail_page.dart';
+import '../../services/auth_service.dart';
+import '../login_page.dart';
+import '../notifikasi/notification_bell.dart';
+import 'profile_page.dart';
 import 'vendor_api_service.dart';
 import 'vendor_packages_page.dart';
+import 'vendor_service_detail_page.dart';
 
 class VendorServicesPage extends StatefulWidget {
   const VendorServicesPage({super.key});
@@ -18,12 +20,12 @@ class _VendorServicesPageState extends State<VendorServicesPage> {
   static const Color _pink = Color(0xFFE7B6B0);
   static const Color _dark = Color(0xFF3D3533);
   static const Color _hint = Color(0xFF9A8985);
+  static const Color _brown = Color(0xFF8A5A55);
   static const String _serif = 'PlayfairDisplay';
 
   final TextEditingController _searchController = TextEditingController();
 
   String _selectedFilter = 'Semua';
-  bool _hasNotification = true;
 
   final List<Map<String, dynamic>> _services = [];
   bool _isLoading = true;
@@ -35,12 +37,19 @@ class _VendorServicesPageState extends State<VendorServicesPage> {
     _loadServices();
   }
 
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadServices() async {
-    if (mounted)
+    if (mounted) {
       setState(() {
         _isLoading = true;
         _errorMessage = null;
       });
+    }
     try {
       final rows = await VendorApiService.serviceItems();
       final items = rows.whereType<Map>().map((raw) {
@@ -77,11 +86,7 @@ class _VendorServicesPageState extends State<VendorServicesPage> {
     }
   }
 
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
+  // ---------------------------------------------------------------- header
 
   Widget _buildLogo() {
     return Transform.translate(
@@ -117,49 +122,26 @@ class _VendorServicesPageState extends State<VendorServicesPage> {
         children: [
           _buildLogo(),
           const Spacer(),
-          GestureDetector(
-            onTap: () {
-              setState(() => _hasNotification = false);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Belum ada notifikasi')),
-              );
-            },
-            child: Container(
-              width: 38,
-              height: 38,
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-                boxShadow: [BoxShadow(color: Color(0x22000000), blurRadius: 6)],
-              ),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  const Icon(Icons.notifications_none, color: _dark, size: 23),
-                  if (_hasNotification)
-                    Positioned(
-                      top: 8,
-                      right: 9,
-                      child: Container(
-                        width: 8,
-                        height: 8,
-                        decoration: const BoxDecoration(
-                          color: Colors.red,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
+          const NotificationBell(size: 38, iconSize: 23),
           const SizedBox(width: 9),
           PopupMenuButton<String>(
             offset: const Offset(0, 45),
             onSelected: (value) {
-              if (value == 'logout') {
-                ScaffoldMessenger.of(context)
-                    .showSnackBar(const SnackBar(content: Text('Menu keluar')));
+              if (value == 'profil') {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const VendorBusinessProfilePage(),
+                  ),
+                );
+              } else if (value == 'logout') {
+                AuthService.logout().then((_) {
+                  if (!mounted) return;
+                  Navigator.of(context).pushAndRemoveUntil(
+                    MaterialPageRoute(builder: (_) => const LoginPage()),
+                    (route) => false,
+                  );
+                });
               }
             },
             itemBuilder: (context) => const [
@@ -257,7 +239,7 @@ class _VendorServicesPageState extends State<VendorServicesPage> {
         decoration: const InputDecoration(
           hintText: 'Cari layanan...',
           hintStyle: TextStyle(color: _hint, fontSize: 10),
-          prefixIcon: Icon(Icons.search, color: _brownColor, size: 18),
+          prefixIcon: Icon(Icons.search, color: _brown, size: 18),
           border: InputBorder.none,
           contentPadding: EdgeInsets.symmetric(vertical: 10),
         ),
@@ -398,6 +380,8 @@ class _VendorServicesPageState extends State<VendorServicesPage> {
     );
   }
 
+  // ---------------------------------------------------------------- tambah layanan
+
   Future<void> _showCreateServiceDialog() async {
     final nameController = TextEditingController();
     final descriptionController = TextEditingController();
@@ -406,10 +390,11 @@ class _VendorServicesPageState extends State<VendorServicesPage> {
     try {
       categories = await VendorApiService.categories();
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Gagal memuat kategori layanan: $e')),
         );
+      }
       return;
     }
     if (!mounted) return;
@@ -452,11 +437,11 @@ class _VendorServicesPageState extends State<VendorServicesPage> {
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
-                    value: categoryId,
+                    initialValue: categoryId,
                     decoration: const InputDecoration(labelText: 'Kategori'),
                     items: categories.map((c) {
                       final item = VendorApiService.asMap(c);
-                      return DropdownMenuItem(
+                      return DropdownMenuItem<String>(
                         value: item['id']?.toString(),
                         child: Text((item['name'] ?? '').toString()),
                       );
@@ -477,8 +462,9 @@ class _VendorServicesPageState extends State<VendorServicesPage> {
             ),
             ElevatedButton(
               onPressed: () async {
-                if (!formKey.currentState!.validate() || categoryId == null)
+                if (!formKey.currentState!.validate() || categoryId == null) {
                   return;
+                }
                 try {
                   await VendorApiService.createService({
                     'categoryId': categoryId,
@@ -489,10 +475,11 @@ class _VendorServicesPageState extends State<VendorServicesPage> {
                   });
                   if (dialogContext.mounted) Navigator.pop(dialogContext, true);
                 } catch (e) {
-                  if (dialogContext.mounted)
+                  if (dialogContext.mounted) {
                     ScaffoldMessenger.of(dialogContext).showSnackBar(
                       SnackBar(content: Text('Gagal menambahkan layanan: $e')),
                     );
+                  }
                 }
               },
               child: const Text('Simpan'),
@@ -506,6 +493,8 @@ class _VendorServicesPageState extends State<VendorServicesPage> {
     priceController.dispose();
     if (created == true) _loadServices();
   }
+
+  // ---------------------------------------------------------------- tombol
 
   Widget _buildAddButton() {
     return SizedBox(
@@ -526,6 +515,31 @@ class _VendorServicesPageState extends State<VendorServicesPage> {
       ),
     );
   }
+
+  Widget _buildPackagesButton() {
+    return SizedBox(
+      width: double.infinity,
+      height: 39,
+      child: ElevatedButton.icon(
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const VendorPackagesPage()),
+        ),
+        icon: const Icon(Icons.inventory_2_outlined, size: 18),
+        label: const Text('Kelola Paket', style: TextStyle(fontSize: 12)),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.white,
+          foregroundColor: Colors.black,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(11),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------- build
 
   @override
   Widget build(BuildContext context) {
@@ -554,25 +568,6 @@ class _VendorServicesPageState extends State<VendorServicesPage> {
             child: Column(
               children: [
                 _buildHeader(),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 4,
-                  ),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.inventory_2_outlined),
-                      label: const Text('Kelola Paket'),
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const VendorPackagesPage(),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
                 Expanded(
                   child: RefreshIndicator(
                     onRefresh: _loadServices,
@@ -650,6 +645,8 @@ class _VendorServicesPageState extends State<VendorServicesPage> {
                             ..._filteredServices.map(_buildServiceCard),
                           const SizedBox(height: 1),
                           _buildAddButton(),
+                          const SizedBox(height: 10),
+                          _buildPackagesButton(),
                         ],
                       ),
                     ),
@@ -663,5 +660,3 @@ class _VendorServicesPageState extends State<VendorServicesPage> {
     );
   }
 }
-
-const Color _brownColor = Color(0xFF8A5A55);
